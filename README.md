@@ -1,0 +1,89 @@
+# dani-open
+
+An open-source engine for a WhatsApp assistant that guides travelers to the places and people of a small town. It runs **Dani**, the assistant of [¿Cuál es el plan?](https://cualeselplan.co) in Santander, Colombia. MIT license. Docs below are in Spanish.
+
+**Status: version 0.1 (December 2026).** The automated tests pass and it has been run end to end against a simulated model. It has not yet replaced the engine in production.
+
+---
+
+## Qué es
+
+Un programa pequeño que conecta un número de WhatsApp con un modelo de lenguaje y con el conocimiento de tu pueblo, escrito en archivos de texto. Alguien escribe «¿qué hago mañana?» y el asistente propone un plan con lugares y negocios reales, y avisa a tu equipo cuando hace falta una persona.
+
+Está hecho para que un pueblo lo monte sin depender de una plataforma:
+
+- **El conocimiento es tuyo y es texto.** Carpetas de Markdown que cualquiera puede leer y corregir.
+- **Cualquier modelo.** Habla con toda API compatible con OpenAI: OpenRouter, un proveedor directo o un modelo propio en tu servidor (Ollama, vLLM).
+- **Pocas piezas.** Node.js, dos dependencias y SQLite, que ya viene incluido en Node. Sin base de datos externa.
+
+## Por qué es rápido
+
+1. **Lee solo lo que la pregunta necesita.** Las reglas van siempre; los datos de los pueblos se buscan en un índice local y se envía únicamente lo relevante. Con el conocimiento real de ¿Cuál es el plan? (12 pueblos, unos 68.000 tokens), cada mensaje envía en promedio unos 9.600 tokens: 7 veces menos. La búsqueda tarda entre 1 y 8 milisegundos y no usa ningún servicio externo.
+2. **Las reglas se guardan en caché** en los modelos que lo permiten, así no se procesan completas en cada mensaje.
+3. **Espera corta y adaptable.** Junta los mensajes seguidos de una persona esperando 1,5 segundos tras el último (6 como máximo), en vez de un tiempo fijo largo.
+4. **Los planes largos no se bloquean:** se parten en varios mensajes sin cortar frases ni enlaces.
+
+Mídelo con tus propios datos: `node scripts/medir.js <carpeta-conocimiento> preguntas.json`.
+
+## Empezar
+
+Necesitas Node.js 22.13 o más reciente.
+
+```bash
+git clone https://github.com/terrexcolombia-ctrl/dani-open.git
+cd dani-open
+npm install
+cp .env.example .env     # pon tu LLM_API_KEY
+npm run probar           # conversa en la terminal, sin WhatsApp
+npm start                # conecta WhatsApp: escanea el código QR que aparece
+```
+
+El panel queda en `http://localhost:3000` (define `PANEL_CLAVE`). `GET /salud` responde sin clave, para los monitores.
+
+## Cómo se organiza el conocimiento
+
+```
+conocimiento/
+  nucleo/            reglas del asistente; van SIEMPRE en el prompt
+  pueblos/
+    barichara/
+      lugares.md     datos del pueblo; se envía solo lo relevante
+      _alias.txt     otros nombres que activan este pueblo (uno por línea): guane
+  temas/             cualquier otra carpeta funciona igual, sin pueblo asociado
+```
+
+- El asistente recuerda de qué pueblo se está hablando en cada conversación.
+- Un archivo puede empezar con `<!-- activar: expresión regular -->` para tener prioridad cuando el mensaje coincide (por ejemplo, reglas para dueños de negocio).
+- `scripts/partir.js` convierte un archivo grande de «todo en uno» en esta estructura.
+- `conocimiento-ejemplo/` trae las reglas públicas de Dani y los lugares de Barichara.
+
+## Herramientas del asistente
+
+| Herramienta | Qué hace |
+|---|---|
+| `guardarContacto` | Guarda el nombre y notas de la persona para recordarla la próxima vez |
+| `avisarEquipo` | Registra un aviso (reserva, consulta, afiliación) y lo envía por WhatsApp a los números de `EQUIPO_WHATSAPP` |
+
+Los avisos sin cerrar se ven en el panel, para que ninguna promesa de «el equipo te escribe» se pierda.
+
+## Guardas
+
+- Solo se envían enlaces de los dominios de `ENLACES_PERMITIDOS`; cualquier otro bloquea la respuesta y se envía un mensaje de respaldo.
+- Si la respuesta contiene el `CANARIO` (una cadena secreta al final de tus reglas), se bloquea: el modelo estaría revelando sus instrucciones.
+- Límite de mensajes por minuto por persona.
+
+## Límites conocidos
+
+- Usa WhatsApp Web mediante [Baileys](https://github.com/WhiskeySockets/Baileys), que no es la API oficial de WhatsApp. Sirve para un piloto; un número puede ser restringido por WhatsApp. Un adaptador para la API oficial es el siguiente paso.
+- Aún no procesa notas de voz ni imágenes.
+- La búsqueda es por palabras, con sinónimos en español, inglés y francés. No usa vectores; con un conocimiento mucho mayor habría que evaluarlo de nuevo.
+
+## Pruebas
+
+```bash
+npm test
+```
+
+## Licencia
+
+MIT. El conocimiento de ejemplo está bajo CC BY 4.0, como en [cualeselplan-open](https://github.com/terrexcolombia-ctrl/cualeselplan-open).

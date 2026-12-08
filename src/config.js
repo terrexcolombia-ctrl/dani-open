@@ -1,0 +1,45 @@
+// Configuración por variables de entorno. Ver .env.example.
+import fs from 'node:fs';
+
+// Carga .env si existe (sin dependencias).
+if (fs.existsSync('.env')) {
+  for (const l of fs.readFileSync('.env', 'utf8').split('\n')) {
+    const m = l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+const e = process.env;
+const lista = (s) => (s || '').split(',').map((x) => x.trim()).filter(Boolean);
+const num = (s, d) => (s !== undefined && s !== '' && !Number.isNaN(Number(s)) ? Number(s) : d);
+
+export const config = {
+  nombre: e.ASISTENTE_NOMBRE || 'Dani',
+  conocimiento: e.CONOCIMIENTO_DIR || './conocimiento-ejemplo',
+  datos: e.DATOS_DIR || './datos',
+  llm: {
+    url: (e.LLM_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, ''),
+    clave: e.LLM_API_KEY || '',
+    modelo: e.LLM_MODEL || 'anthropic/claude-haiku-4.5',
+    maxTokens: num(e.LLM_MAX_TOKENS, 900),
+    temperatura: num(e.LLM_TEMPERATURE, 0.6),
+  },
+  busqueda: {
+    modo: e.CONOCIMIENTO_MODO || 'busqueda', // "busqueda" o "completo" (todo en cada mensaje)
+    presupuesto: num(e.CONOCIMIENTO_TOKENS, 5000),
+    pueblosPorDefecto: lista(e.PUEBLOS_POR_DEFECTO),
+  },
+  espera: { minima: num(e.ESPERA_MIN_MS, 1500), maxima: num(e.ESPERA_MAX_MS, 6000) },
+  historial: num(e.HISTORIAL_MENSAJES, 16),
+  equipo: lista(e.EQUIPO_WHATSAPP), // números que reciben los avisos, con indicativo: 573001234567
+  guardas: {
+    hosts: lista(e.ENLACES_PERMITIDOS),
+    canario: e.CANARIO || '',
+    maxMensaje: num(e.MENSAJE_MAX_CARACTERES, 900),
+    mensajesPorMinuto: num(e.MENSAJES_POR_MINUTO, 12),
+    respaldo: e.MENSAJE_RESPALDO || 'Perdona, eso no te lo puedo confirmar por aquí. Le paso tu pregunta al equipo y te escriben por este chat.',
+  },
+  // Nombres extra para las herramientas, por si tus reglas ya las llaman de otra forma.
+  alias: Object.fromEntries(lista(e.ALIAS_HERRAMIENTAS).map((p) => p.split('='))),
+  panel: { puerto: num(e.PORT || e.PANEL_PUERTO, 3000), usuario: e.PANEL_USUARIO || 'admin', clave: e.PANEL_CLAVE || '' },
+  whatsapp: { activo: e.WHATSAPP !== 'off', sesion: e.WHATSAPP_SESION_DIR || '' },
+};

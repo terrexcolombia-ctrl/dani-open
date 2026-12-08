@@ -1,0 +1,71 @@
+// El agente: junta reglas, conocimiento relevante, memoria e historial; llama al modelo; aplica guardas.
+import { buscar, formatear, detectarPueblos } from './conocimiento.js';
+import { conversar } from './llm.js';
+import { revisarSalida, humanizar, partirMensajes, enlaces, limpiarEntrada } from './guardas.js';
+
+export function crearAgente({ config, base, almacen, herramientas, llamar = conversar }) {
+  const todoElConocimiento = config.busqueda.modo === 'completo'
+    ? base.trozos.map((t) => `### ${t.pueblo ? `[${t.pueblo}] ` : ''}${t.titulo}\n${t.texto}`).join('\n\n')
+    : null;
+
+  function contexto(persona, texto, historial) {
+    const p = almacen.persona(persona);
+    // Pueblos activos: los que nombra este mensaje; si no nombra ninguno, los últimos de la conversación.
+    let pueblos = detectarPueblos(base, texto);
+    if (pueblos.length) almacen.actualizarPersona(persona, { pueblos: pueblos.join(',') });
+    else pueblos = (p.pueblos || '').split(',').filter(Boolean);
+    let conocimiento, tokens;
+    if (todoElConocimiento) { conocimiento = todoElConocimiento; tokens = Math.ceil(conocimiento.length / 3.6); }
+    else {
+      // La consulta incluye los dos últimos mensajes de la persona, para entender "¿y dónde almorzamos?".
+      const previos = historial.filter((m) => m.rol === 'user').slice(-2).map((m) => m.texto).join(' ');
+      const r = buscar(base, texto + ' ' + previos, { pueblos, presupuesto: config.busqueda.presupuesto, pueblosPorDefecto: config.busqueda.pueblosPorDefecto });
+      conocimiento = formatear(r, base); tokens = r.tokens;
+    }
+    const memoria = [p.nombre ? `Nombre: ${p.nombre}` : '', p.notas ? `Notas: ${p.notas}` : ''].filter(Boolean).join('\n');
+    const variable = [
+      'CONOCIMIENTO PARA ESTA PREGUNTA (es una selección: si algo no aparece aquí, no lo inventes; di que lo confirmas con el equipo):',
+      conocimiento || '(sin datos específicos)',
+      memoria ? `\nLO QUE YA SABES DE ESTA PERSONA:\n${memoria}` : '',
+      `\nFecha de hoy: ${new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Bogota' })}.`,
+    ].join('\n');
+    return { sistema: [base.nucleo, variable], pueblos, tokensConocimiento: tokens };
+  }
+
+  // Responde a un mensaje. Devuelve { mensajes: [...], medida }.
+  async function responder(persona, textoCrudo) {
+    const t0 = Date.now();
+    const texto = limpiarEntrada(textoCrudo);
+    if (!texto) return { mensajes: [], medida: {} };
+    if (almacen.recientes(persona, Date.now() - 60000) >= config.guardas.mensajesPorMinuto) return { mensajes: [], medida: { frenado: true } };
+    const historial = almacen.historial(persona, config.historial);
+    almacen.guardarMensaje(persona, 'user', texto);
+    const ctx = contexto(persona, texto, historial);
+    const mensajes = [...historial.map((m) => ({ role: m.rol, content: m.texto })), { role: 'user', content: texto }];
+    const uso = { entrada: 0, salida: 0, cache: 0, costo: 0 };
+    let salida = '';
+    for (let vuelta = 0; vuelta < 4; vuelta++) {
+      const r = await llamar(config.llm, { sistema: ctx.sistema, mensajes, herramientas: herramientas.esquema });
+      for (const k of Object.keys(uso)) uso[k] += r.uso[k] || 0;
+      if (r.texto) salida = r.texto; // si el modelo habla y además llama una herramienta, se conserva lo que dijo
+      if (!r.llamadas.length) break;
+      mensajes.push({ role: 'assistant', content: r.texto || '', tool_calls: r.llamadas });
+      for (const c of r.llamadas) {
+        let args = {};
+        try { args = JSON.parse(c.function.arguments || '{}'); } catch { /* argumentos mal formados: se llama sin ellos */ }
+        const res = await herramientas.ejecutar(c.function.name, args, { persona });
+        mensajes.push({ role: 'tool', tool_call_id: c.id, content: String(res) });
+      }
+    }
+    let bloqueada = false;
+    const rev = revisarSalida(salida, config.guardas);
+    if (!rev.ok) { bloqueada = true; console.error(`[guarda] respuesta bloqueada (${rev.motivo})`); salida = config.guardas.respaldo; }
+    const limpio = humanizar(salida);
+    almacen.guardarMensaje(persona, 'assistant', limpio);
+    const medida = { ms: Date.now() - t0, tokensIn: uso.entrada, tokensOut: uso.salida, cache: uso.cache, costo: uso.costo, enlaces: enlaces(limpio).length, bloqueada, tokensConocimiento: ctx.tokensConocimiento, pueblos: ctx.pueblos };
+    almacen.medir(persona, medida);
+    return { mensajes: partirMensajes(limpio, config.guardas.maxMensaje), medida };
+  }
+
+  return { responder, contexto };
+}
