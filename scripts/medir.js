@@ -10,7 +10,7 @@ const [, , dir, archivo] = process.argv;
 if (!dir) { console.error('Uso: node scripts/medir.js <carpeta-conocimiento> [preguntas.json]'); process.exit(1); }
 const base = cargarConocimiento(dir);
 const total = base.tokensNucleo + base.trozos.reduce((a, t) => a + t.tokens, 0);
-const presupuesto = Number(process.env.CONOCIMIENTO_TOKENS) || 5000;
+const presupuesto = Number(process.env.CONOCIMIENTO_TOKENS) || 8000;
 const defecto = (process.env.PUEBLOS_POR_DEFECTO || '').split(',').filter(Boolean);
 const preguntas = archivo ? JSON.parse(fs.readFileSync(archivo, 'utf8')) : [{ q: 'hola' }];
 let ok = 0, n = 0, suma = 0, t0 = performance.now();

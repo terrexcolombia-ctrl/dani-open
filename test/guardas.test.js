@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { revisarSalida, partirMensajes, humanizar } from '../src/guardas.js';
+import { revisarSalida, partirMensajes, humanizar, cerrarCorte } from '../src/guardas.js';
 
 test('solo pasan enlaces de los dominios permitidos', () => {
   const g = { hosts: ['cualeselplan.co', 'wa.me'], canario: 'CANARIO-1' };
@@ -28,4 +28,26 @@ test('un enlace nunca queda cortado entre dos mensajes', () => {
 
 test('humanizar quita el formato que WhatsApp no muestra', () => {
   assert.equal(humanizar('## Plan\n- **Mañana:** café — y caminar'), 'Plan\nMañana: café, y caminar');
+});
+
+test('una respuesta cortada se recorta hasta la última frase completa y sin enlaces a medias', () => {
+  assert.equal(cerrarCorte('Ve a Casa Común. Es mi favorito.\n\n¿Cuál te suena más? Y de'), 'Ve a Casa Común. Es mi favorito.\n\n¿Cuál te suena más?');
+  assert.equal(cerrarCorte('Mira el plan. Aquí: https://cualeselpl'), 'Mira el plan.');
+  assert.equal(cerrarCorte('sin punto final'), '');
+});
+
+test('humanizar quita los códigos internos de ficha', () => {
+  assert.equal(humanizar('Desayuno en La Peñita [la-penita-bachue], cerca. Abre [ver horario] hoy.'), 'Desayuno en La Peñita, cerca. Abre [ver horario] hoy.');
+});
+
+test('repararEnlaces corrige enlaces recortados y quita los inventados', async () => {
+  const { indiceEnlaces, repararEnlaces } = await import('../src/guardas.js');
+  const i = indiceEnlaces(['Cueva https://cualeselplan.co/curiti/cueva-de-la-vaca-parapente/ y El Compa [restaurante-el-compa]. Guía https://cualeselplan.co/barichara/guane/']);
+  const r = repararEnlaces('Ve a https://cualeselplan.co/curiti/cueva-de-la-vaca/. En francés: https://cualeselplan.co/fr/barichara/guane/ Come en https://cualeselplan.co/ir/restaurante-el-compa/pagina?o=asistente y mira https://cualeselplan.co/barichara/inventado/. Fuera: https://wa.me/573001112233', i);
+  assert.match(r.texto, /curiti\/cueva-de-la-vaca-parapente\/\./);
+  assert.match(r.texto, /\/fr\/barichara\/guane\//);
+  assert.match(r.texto, /ir\/restaurante-el-compa\/pagina\?o=asistente/);
+  assert.doesNotMatch(r.texto, /inventado/);
+  assert.match(r.texto, /wa\.me\/573001112233/);
+  assert.deepEqual([r.reparados, r.quitados], [1, 1]);
 });

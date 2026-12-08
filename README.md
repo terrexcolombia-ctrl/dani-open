@@ -18,7 +18,7 @@ Está hecho para que un pueblo lo monte sin depender de una plataforma:
 
 ## Por qué es rápido
 
-1. **Lee solo lo que la pregunta necesita.** Las reglas van siempre; los datos de los pueblos se buscan en un índice local y se envía únicamente lo relevante. Con el conocimiento real de ¿Cuál es el plan? (12 pueblos, unos 68.000 tokens), cada mensaje envía en promedio unos 9.600 tokens: 7 veces menos. La búsqueda tarda entre 1 y 8 milisegundos y no usa ningún servicio externo.
+1. **Lee solo lo que la pregunta necesita.** Las reglas van siempre; los datos de los pueblos se buscan en un índice local y se envía únicamente lo relevante. Con el conocimiento real de ¿Cuál es el plan? (15 municipios, unos 171.000 tokens), cada mensaje envía en promedio unos 16.800 tokens: 10 veces menos. La búsqueda tarda entre 2 y 14 milisegundos y no usa ningún servicio externo.
 2. **Las reglas se guardan en caché** en los modelos que lo permiten, así no se procesan completas en cada mensaje.
 3. **Espera corta y adaptable.** Junta los mensajes seguidos de una persona esperando 1,5 segundos tras el último (6 como máximo), en vez de un tiempo fijo largo.
 4. **Los planes largos no se bloquean:** se parten en varios mensajes sin cortar frases ni enlaces.
@@ -87,3 +87,16 @@ npm test
 ## Licencia
 
 MIT. El conocimiento de ejemplo está bajo CC BY 4.0, como en [cualeselplan-open](https://github.com/terrexcolombia-ctrl/cualeselplan-open).
+
+## Resultados medidos (7 de diciembre de 2026)
+
+Prueba con el modelo real (`anthropic/claude-haiku-5.5` por OpenRouter), el conocimiento real de ¿Cuál es el plan? y `scripts/evaluar.js`: 24 preguntas sueltas y 18 mensajes en conversaciones de varios turnos, en español, inglés y francés.
+
+| Medida | Resultado |
+|---|---|
+| Respuestas | 42 de 42 completas, 0 bloqueadas, 0 cortadas |
+| Tiempo por respuesta | 2,7 s de promedio; 4,6 s la más lenta |
+| Costo por respuesta | unos 0,0011 USD |
+| Entrada por mensaje | unos 17.000 tokens, de los cuales unos 10.000 salen de la caché |
+
+Es una prueba de laboratorio, no tráfico real de WhatsApp. Lo que las pruebas enseñaron y quedó en el código: apagar el razonamiento del modelo (consumía el límite de salida), cerrar en la última frase completa si el modelo se corta, conservar la propuesta completa cuando el modelo llama una herramienta, quitar los códigos internos de ficha y verificar cada enlace contra el conocimiento antes de enviarlo (`repararEnlaces`).

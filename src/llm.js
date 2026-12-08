@@ -1,7 +1,7 @@
 // Cliente para cualquier API compatible con OpenAI (OpenRouter, un modelo propio, Ollama, vLLM…).
 // Sin dependencias: usa fetch.
 
-export async function conversar({ url, clave, modelo, maxTokens, temperatura }, { sistema, mensajes, herramientas }) {
+export async function conversar({ url, clave, modelo, maxTokens, temperatura, razonamiento }, { sistema, mensajes, herramientas }) {
   const esAnthropic = /anthropic|claude/i.test(modelo);
   // "sistema" es una lista de bloques de texto. El primero (las reglas) no cambia entre mensajes:
   // se marca para caché, de modo que el proveedor no lo vuelva a procesar ni a cobrar completo.
@@ -15,6 +15,9 @@ export async function conversar({ url, clave, modelo, maxTokens, temperatura }, 
     messages: [{ role: 'system', content: contenidoSistema }, ...mensajes],
   };
   if (herramientas?.length) cuerpo.tools = herramientas;
+  // Los tokens de razonamiento cuentan dentro de max_tokens y tardan: por defecto se apaga.
+  if (razonamiento === 'off') cuerpo.reasoning = { enabled: false };
+  else if (razonamiento) cuerpo.reasoning = { effort: razonamiento };
   let ultimo;
   for (let intento = 0; intento < 3; intento++) {
     const r = await fetch(url + '/chat/completions', {
@@ -30,8 +33,9 @@ export async function conversar({ url, clave, modelo, maxTokens, temperatura }, 
       return {
         texto: typeof m.content === 'string' ? m.content : (m.content || []).map((c) => c.text || '').join(''),
         llamadas: m.tool_calls || [],
+        cortada: j.choices?.[0]?.finish_reason === 'length',
         mensaje: m,
-        uso: { entrada: u.prompt_tokens || 0, salida: u.completion_tokens || 0, cache: u.prompt_tokens_details?.cached_tokens || 0, costo: u.cost || 0 },
+        uso: { entrada: u.prompt_tokens || 0, salida: u.completion_tokens || 0, razonamiento: u.completion_tokens_details?.reasoning_tokens || 0, cache: u.prompt_tokens_details?.cached_tokens || 0, costo: u.cost || 0 },
       };
     }
     ultimo = new Error(`LLM ${r.status}: ${(await r.text()).slice(0, 300)}`);

@@ -64,3 +64,12 @@ test('frena a quien manda demasiados mensajes por minuto', async () => {
   for (let i = 0; i < 8; i++) if (!(await m.agente.responder('57303@s.whatsapp.net', 'hola ' + i)).mensajes.length) vacias++;
   assert.equal(vacias, 3);
 });
+
+test('tras una herramienta conserva la propuesta completa y no el cierre flojo', async () => {
+  const llamada = { id: 'c1', function: { name: 'guardarContacto', arguments: JSON.stringify({ notas: 'tiene un hostal' }) } };
+  const plan = 'Aparecer en la guía es gratis. '.repeat(10).trim();
+  const m = montar([{ texto: plan, llamadas: [llamada] }, { texto: 'Te lo guardé.' }]);
+  const r = await m.agente.responder('57301@s.whatsapp.net', 'tengo un hostal');
+  assert.equal(r.mensajes.join(' '), plan);
+  assert.match(m.vistos[1].mensajes.at(-1).content, /respóndele completo/);
+});

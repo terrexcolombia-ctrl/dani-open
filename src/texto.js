@@ -22,7 +22,7 @@ export function palabras(s) {
   return out;
 }
 
-// Estimación gruesa: en español un token son unos 3,6 caracteres.
+// Estimación gruesa, calibrada con modelos Claude recientes en español: un token son unos 2,1 caracteres.
 export function tokensAprox(s) {
-  return Math.ceil(String(s).length / 3.6);
+  return Math.ceil(String(s).length / 2.1);
 }

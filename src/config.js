@@ -20,12 +20,14 @@ export const config = {
     url: (e.LLM_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, ''),
     clave: e.LLM_API_KEY || '',
     modelo: e.LLM_MODEL || 'anthropic/claude-haiku-4.5',
-    maxTokens: num(e.LLM_MAX_TOKENS, 900),
+    maxTokens: num(e.LLM_MAX_TOKENS, 1400),
+    // Razonamiento interno del modelo: "off" responde antes; "low", "medium" o "high" piensan más. Vacío = no enviar el parámetro.
+    razonamiento: e.LLM_RAZONAMIENTO === undefined ? 'off' : e.LLM_RAZONAMIENTO,
     temperatura: num(e.LLM_TEMPERATURE, 0.6),
   },
   busqueda: {
     modo: e.CONOCIMIENTO_MODO || 'busqueda', // "busqueda" o "completo" (todo en cada mensaje)
-    presupuesto: num(e.CONOCIMIENTO_TOKENS, 5000),
+    presupuesto: num(e.CONOCIMIENTO_TOKENS, 8000),
     pueblosPorDefecto: lista(e.PUEBLOS_POR_DEFECTO),
   },
   espera: { minima: num(e.ESPERA_MIN_MS, 1500), maxima: num(e.ESPERA_MAX_MS, 6000) },

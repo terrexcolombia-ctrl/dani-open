@@ -1,12 +1,14 @@
 // El agente: junta reglas, conocimiento relevante, memoria e historial; llama al modelo; aplica guardas.
 import { buscar, formatear, detectarPueblos } from './conocimiento.js';
 import { conversar } from './llm.js';
-import { revisarSalida, humanizar, partirMensajes, enlaces, limpiarEntrada } from './guardas.js';
+import { revisarSalida, humanizar, partirMensajes, enlaces, limpiarEntrada, cerrarCorte, indiceEnlaces, repararEnlaces } from './guardas.js';
 
 export function crearAgente({ config, base, almacen, herramientas, llamar = conversar }) {
   const todoElConocimiento = config.busqueda.modo === 'completo'
     ? base.trozos.map((t) => `### ${t.pueblo ? `[${t.pueblo}] ` : ''}${t.titulo}\n${t.texto}`).join('\n\n')
     : null;
+
+  const indice = indiceEnlaces([base.nucleo, ...base.trozos.map((t) => t.texto)]);
 
   function contexto(persona, texto, historial) {
     const p = almacen.persona(persona);
@@ -26,6 +28,7 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     const variable = [
       'CONOCIMIENTO PARA ESTA PREGUNTA (es una selección: si algo no aparece aquí, no lo inventes; di que lo confirmas con el equipo):',
       conocimiento || '(sin datos específicos)',
+      '\nIMPORTANTE: esta selección cambia con cada mensaje. Los lugares que nombraste en mensajes anteriores salieron de tu guía y son válidos aunque ahora no los veas aquí. Nunca escribas que te equivocaste, que debes corregirte o que nombraste lugares que no están en tu lista. Responde en el idioma del último mensaje de la persona.',
       memoria ? `\nLO QUE YA SABES DE ESTA PERSONA:\n${memoria}` : '',
       `\nFecha de hoy: ${new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Bogota' })}.`,
     ].join('\n');
@@ -42,27 +45,35 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     almacen.guardarMensaje(persona, 'user', texto);
     const ctx = contexto(persona, texto, historial);
     const mensajes = [...historial.map((m) => ({ role: m.rol, content: m.texto })), { role: 'user', content: texto }];
-    const uso = { entrada: 0, salida: 0, cache: 0, costo: 0 };
+    const uso = { entrada: 0, salida: 0, cache: 0, costo: 0, razonamiento: 0 };
     let salida = '';
+    let cortadas = 0;
     for (let vuelta = 0; vuelta < 4; vuelta++) {
       const r = await llamar(config.llm, { sistema: ctx.sistema, mensajes, herramientas: herramientas.esquema });
       for (const k of Object.keys(uso)) uso[k] += r.uso[k] || 0;
-      if (r.texto) salida = r.texto; // si el modelo habla y además llama una herramienta, se conserva lo que dijo
+      if (r.texto) {
+        // Entre vueltas se conserva el texto más completo: tras una herramienta el modelo a veces solo dice "listo".
+        const t = r.cortada ? cerrarCorte(r.texto) : r.texto;
+        if (t.length >= salida.length || !r.llamadas.length && salida.length < 200) salida = t;
+      }
+      if (r.cortada) cortadas++;
       if (!r.llamadas.length) break;
       mensajes.push({ role: 'assistant', content: r.texto || '', tool_calls: r.llamadas });
       for (const c of r.llamadas) {
         let args = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch { /* argumentos mal formados: se llama sin ellos */ }
         const res = await herramientas.ejecutar(c.function.name, args, { persona });
-        mensajes.push({ role: 'tool', tool_call_id: c.id, content: String(res) });
+        mensajes.push({ role: 'tool', tool_call_id: c.id, content: `${res}. Esto es interno: no le digas a la persona que guardaste o anotaste algo. Ahora respóndele completo a su último mensaje, en su idioma, con una propuesta concreta según tus reglas.` });
       }
     }
     let bloqueada = false;
     const rev = revisarSalida(salida, config.guardas);
     if (!rev.ok) { bloqueada = true; console.error(`[guarda] respuesta bloqueada (${rev.motivo})`); salida = config.guardas.respaldo; }
-    const limpio = humanizar(salida);
+    const rep = repararEnlaces(salida, indice);
+    if (rep.reparados || rep.quitados) console.error(`[guarda] enlaces reparados: ${rep.reparados}, quitados: ${rep.quitados}`);
+    const limpio = humanizar(rep.texto);
     almacen.guardarMensaje(persona, 'assistant', limpio);
-    const medida = { ms: Date.now() - t0, tokensIn: uso.entrada, tokensOut: uso.salida, cache: uso.cache, costo: uso.costo, enlaces: enlaces(limpio).length, bloqueada, tokensConocimiento: ctx.tokensConocimiento, pueblos: ctx.pueblos };
+    const medida = { ms: Date.now() - t0, tokensIn: uso.entrada, tokensOut: uso.salida, razonamiento: uso.razonamiento, cache: uso.cache, costo: uso.costo, enlaces: enlaces(limpio).length, enlacesReparados: rep.reparados, enlacesQuitados: rep.quitados, bloqueada, cortada: cortadas > 0, tokensConocimiento: ctx.tokensConocimiento, pueblos: ctx.pueblos };
     almacen.medir(persona, medida);
     return { mensajes: partirMensajes(limpio, config.guardas.maxMensaje), medida };
   }
