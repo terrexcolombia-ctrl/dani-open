@@ -29,6 +29,7 @@ if (config.whatsapp.activo) {
     config,
     alRecibir: async (persona, texto) => {
       const { mensajes, medida } = await agente.responder(persona, texto);
+      if (medida.equipo || medida.frenado) { console.log(`[${new Date().toISOString()}] ${medida.equipo ? 'lo atiende el equipo: no responde' : 'frenado por exceso de mensajes'}`); return mensajes; }
       console.log(`[${new Date().toISOString()}] ${medida.ms} ms · ${medida.tokensIn} tokens (${medida.cache} en caché) · pueblos: ${(medida.pueblos || []).join(',') || '—'}`);
       return mensajes;
     },

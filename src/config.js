@@ -43,7 +43,7 @@ export const config = {
   },
   // Nombres extra para las herramientas, por si tus reglas ya las llaman de otra forma.
   alias: Object.fromEntries(lista(e.ALIAS_HERRAMIENTAS).map((p) => p.split('='))),
-  panel: { puerto: num(e.PORT || e.PANEL_PUERTO, 3000), usuario: e.PANEL_USUARIO || 'admin', clave: e.PANEL_CLAVE || '' },
+  panel: { puerto: num(e.PORT || e.PANEL_PUERTO, 3000), usuario: e.PANEL_USUARIO || 'admin', clave: e.PANEL_CLAVE || '' , localSinClave: e.PANEL_LOCAL_SIN_CLAVE === '1' },
   whatsapp: { activo: e.WHATSAPP !== 'off', sesion: e.WHATSAPP_SESION_DIR || '' },
   // Notas de voz: se pasan a texto con un modelo que entiende audio, por la misma API del chat.
   audio: {

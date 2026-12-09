@@ -4,9 +4,24 @@
 //   /api/…            lo mismo en JSON (resumen, conversaciones, mensajes)
 //   /salud            sin clave, para el monitor del servidor
 import http from 'node:http';
+import { createRequire } from 'node:module';
+
+// Dibuja el código QR como imagen SVG (usa el generador que ya trae qrcode-terminal).
+function qrSvg(texto) {
+  const QRCode = createRequire(import.meta.url)('qrcode-terminal/vendor/QRCode');
+  const nivel = createRequire(import.meta.url)('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel');
+  const q = new QRCode(-1, nivel.M);
+  q.addData(texto); q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x},${y}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n + 4} ${n + 4}" width="360" height="360" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fecha = (ts) => (ts ? new Date(ts).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'short' }) : '—');
+// Montos pequeños con más decimales, para que no aparezcan como $0.00.
+const dolares = (v) => '$' + (v >= 1 ? v.toFixed(2) : v.toFixed(4)) + ' USD';
 const numero = (id) => String(id).replace(/@.*/, '');
 const ESTILO = `<style>
 body{font:17px/1.5 system-ui;max-width:860px;margin:24px auto;padding:0 16px;color:#222}
@@ -47,7 +62,7 @@ export function iniciarPanel({ config, almacen, estadoWhatsApp, base, enviar = n
     const convs = almacen.conversaciones(200);
     return pagina(`${config.nombre} · panel`, `<h1>${esc(config.nombre)}</h1>
 <p>WhatsApp: <b>${estadoWhatsApp()?.conectado ? 'conectado' : 'sin conexión'}</b> · Conocimiento: ${base.trozos.length} trozos, ${base.pueblos.size} pueblos · últimos ${dias} días</p>
-<table>${fila('Personas', r.personas)}${fila('Mensajes recibidos', r.mensajes)}${fila('Respuestas del asistente', x.c)}${fila('Tiempo medio de respuesta', x.ms ? (x.ms / 1000).toFixed(1) + ' s' : '—')}${fila('Respuestas con enlace', x.conEnlace || 0)}${fila('Notas de voz', r.audios ? `${r.audios.c} (${r.audios.ok || 0} entendidas)` : 0)}${fila('Mensajes del equipo', r.mensajesEquipo || 0)}${fila('Respuestas bloqueadas por las guardas', x.bloqueadas || 0)}${fila('Costo de IA', '$' + ((x.costo || 0) + (r.audios?.costo || 0)).toFixed(2) + ' USD')}</table>
+<table>${fila('Personas', r.personas)}${fila('Mensajes recibidos', r.mensajes)}${fila('Respuestas del asistente', x.c)}${fila('Tiempo medio de respuesta', x.ms ? (x.ms / 1000).toFixed(1) + ' s' : '—')}${fila('Respuestas con enlace', x.conEnlace || 0)}${fila('Notas de voz', r.audios ? `${r.audios.c} (${r.audios.ok || 0} entendidas)` : 0)}${fila('Mensajes del equipo', r.mensajesEquipo || 0)}${fila('Respuestas bloqueadas por las guardas', x.bloqueadas || 0)}${fila('Costo de IA', dolares((x.costo || 0) + (r.audios?.costo || 0)) + (x.c ? ` · ${dolares(((x.costo || 0) + (r.audios?.costo || 0)) / x.c)} por respuesta` : ''))}</table>
 <h2>Avisos sin cerrar (${r.avisosAbiertos.length})</h2><table>${r.avisosAbiertos.map((a) => `<tr><td>${fecha(a.ts)}</td><td><a href="/c?id=${encodeURIComponent(a.persona)}">${esc(numero(a.persona))}</a></td><td>${esc(a.tipo)}</td><td>${esc(a.detalle)}</td></tr>`).join('') || '<tr><td>Ninguno</td></tr>'}</table>
 <h2>Conversaciones (${convs.length})</h2><table>${convs.map((c) => `<tr><td>${fecha(c.visto)}</td><td><a href="/c?id=${encodeURIComponent(c.id)}">${esc(c.nombre || numero(c.id))}</a>${c.modo === 'equipo' ? ' <span class="chip equipo">la atiende el equipo</span>' : ''}${c.avisos ? ` <span class="chip">${c.avisos} aviso(s)</span>` : ''}</td><td>${c.recibidos}</td><td>${esc(String(c.ultimo || '').slice(0, 90))}</td></tr>`).join('') || '<tr><td>Todavía no hay conversaciones</td></tr>'}</table>`);
   }
@@ -75,8 +90,9 @@ ${enviar ? `<h2>Responder como equipo</h2><form method="post" action="/c/respond
   async function atender(req, res) {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/salud') return json(res, { ok: true, whatsapp: !!estadoWhatsApp()?.conectado });
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     const esperado = 'Basic ' + Buffer.from(`${config.panel.usuario}:${config.panel.clave}`).toString('base64');
-    if (!config.panel.clave || req.headers.authorization !== esperado) {
+    if (!(local && (config.panel.localSinClave || (url.pathname === '/qr' && req.method === 'GET'))) && (!config.panel.clave || req.headers.authorization !== esperado)) {
       res.writeHead(401, { 'www-authenticate': 'Basic realm="panel"' });
       return res.end('Necesita usuario y clave (PANEL_USUARIO y PANEL_CLAVE).');
     }
@@ -100,6 +116,17 @@ ${enviar ? `<h2>Responder como equipo</h2><form method="post" action="/c/respond
       res.writeHead(404); return res.end();
     }
 
+    if (url.pathname === '/qr') {
+      // Código para vincular WhatsApp desde el panel, sin terminal. Se refresca solo.
+      const qr = estadoWhatsApp()?.qr;
+      const conectado = estadoWhatsApp()?.conectado;
+      const dibujo = qr ? qrSvg(qr) : '';
+      return html(res, pagina('Vincular WhatsApp', `<meta http-equiv="refresh" content="${conectado ? 30 : 8}"><p><a href="/">← Volver</a></p>
+<h1>Vincular WhatsApp</h1>${conectado ? '<p style="font-size:24px">✅ WhatsApp está conectado.</p>'
+  : qr ? `<p>En el teléfono: WhatsApp Business › ⋮ o Configuración › <b>Dispositivos vinculados</b> › <b>Vincular un dispositivo</b>, y apunte la cámara aquí. El código cambia cada poco; la página se actualiza sola.</p>
+<div style="background:#fff;display:inline-block;padding:24px">${dibujo}</div>`
+  : '<p>Esperando el código… la página se actualiza sola.</p>'}`));
+    }
     if (url.pathname === '/api/resumen') return json(res, almacen.resumen(dias));
     if (url.pathname === '/api/conversaciones') return json(res, almacen.conversaciones(Number(url.searchParams.get('limite')) || 200));
     if (url.pathname === '/api/mensajes') return json(res, { mensajes: almacen.mensajesDe(id), avisos: almacen.avisosDe(id), equipo: almacen.atiendeEquipo(id) });

@@ -28,7 +28,7 @@ export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = ()
     const { state, saveCreds } = await useMultiFileAuthState(dirSesion);
     const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
     const sock = makeWASocket({
-      auth: state, version, markOnlineOnConnect: false, syncFullHistory: false,
+      auth: state, version, logger: silencio, markOnlineOnConnect: false, syncFullHistory: false,
       getMessage: async (key) => enviados.get(key.id),
     });
     estado.socket = sock;

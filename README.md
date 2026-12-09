@@ -87,9 +87,10 @@ Cuando una persona del equipo responde, el asistente calla en ese chat durante `
 | `/` | Cifras, avisos sin cerrar y lista de conversaciones |
 | `/c?id=…` | Una conversación completa, sus avisos (con botón para cerrarlos), «Lo atiendo yo» y responder como equipo |
 | `/api/resumen`, `/api/conversaciones`, `/api/mensajes?id=…` | Lo mismo en JSON |
+| `/qr` | Código para vincular WhatsApp desde el navegador, sin terminal |
 | `/salud` | Estado, sin clave |
 
-Todo pide usuario y clave (`PANEL_USUARIO`, `PANEL_CLAVE`), y los botones rechazan envíos que vengan de otra página.
+Todo pide usuario y clave (`PANEL_USUARIO`, `PANEL_CLAVE`), y los botones rechazan envíos que vengan de otra página. En el mismo computador, `/qr` abre sin clave; `PANEL_LOCAL_SIN_CLAVE=1` abre todo el panel sin clave solo desde ese computador.
 
 ## Guardas
 
