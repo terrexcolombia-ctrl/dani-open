@@ -73,6 +73,10 @@ Las notas de voz se pasan a texto con un modelo que entiende audio, por la misma
 - `AUDIO=off` las desactiva. `AUDIO_MAX_SEGUNDOS` (180 por defecto) fija el largo máximo.
 - Si no se entiende o falla, la persona recibe un mensaje amable pidiendo que escriba (`MENSAJE_AUDIO_FALLIDO`).
 
+## Fotos
+
+Las fotos se describen con el mismo modelo que entiende audio (`FOTO_MODELO`; `FOTOS=off` las desactiva) y entran como un mensaje más, con lo que la persona haya escrito junto a la foto. Si no se puede ver, la persona recibe `MENSAJE_FOTO_FALLIDA`.
+
 ## «Lo atiendo yo»: el equipo toma la conversación
 
 Cuando una persona del equipo responde, el asistente calla en ese chat durante `HUMANO_HORAS` (12 por defecto) y luego retoma con todo el historial. Hay dos formas:
@@ -102,7 +106,7 @@ Todo pide usuario y clave (`PANEL_USUARIO`, `PANEL_CLAVE`), y los botones rechaz
 ## Límites conocidos
 
 - Usa WhatsApp Web mediante [Baileys](https://github.com/WhiskeySockets/Baileys), que no es la API oficial de WhatsApp. Sirve para un piloto; un número puede ser restringido por WhatsApp. Un adaptador para la API oficial es el siguiente paso.
-- Aún no procesa imágenes ni ubicaciones.
+- Aún no procesa ubicaciones, stickers ni videos sin texto.
 - La búsqueda es por palabras, con sinónimos en español, inglés, francés, italiano, alemán y portugués. No usa vectores; con un conocimiento mucho mayor habría que evaluarlo de nuevo.
 
 ## Pruebas

@@ -139,3 +139,23 @@ test('panel: lista, conversación, «lo atiendo yo», responder y protección co
     assert.equal(api.mensajes.at(-1).tipo, 'equipo');
   } finally { srv.close(); }
 });
+
+test('verFoto manda la imagen como data URI y devuelve la descripción', async () => {
+  const { verFoto } = await import('../src/audio.js');
+  const original = globalThis.fetch;
+  let cuerpo;
+  globalThis.fetch = async (_u, op) => { cuerpo = JSON.parse(op.body); return new Response(JSON.stringify({ choices: [{ message: { content: 'Un cartel con horarios de buses.' } }], usage: { cost: 0.0003 } })); };
+  try {
+    const r = await verFoto({ url: 'u', clave: 'k' }, { modelo: 'm', imagen: Buffer.from('jpg'), mime: 'image/jpeg' });
+    assert.match(cuerpo.messages[0].content[1].image_url.url, /^data:image\/jpeg;base64,/);
+    assert.equal(r.texto, 'Un cartel con horarios de buses.');
+  } finally { globalThis.fetch = original; }
+});
+
+test('una foto descrita se guarda como foto y el modelo sabe que fue una foto', async () => {
+  const { FOTO } = await import('../src/agente.js');
+  const m = montar([{ texto: 'Ese es el horario de Cotrasangil.' }]);
+  await m.agente.responder(P, `${FOTO} Lo que se ve: un cartel de horarios de buses.`);
+  assert.equal(m.almacen.mensajesDe(P)[0].tipo, 'foto');
+  assert.match(m.vistos[0].sistema.join('\n'), /foto/);
+});

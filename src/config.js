@@ -46,6 +46,8 @@ export const config = {
   panel: { puerto: num(e.PORT || e.PANEL_PUERTO, 3000), usuario: e.PANEL_USUARIO || 'admin', clave: e.PANEL_CLAVE || '' , localSinClave: e.PANEL_LOCAL_SIN_CLAVE === '1' },
   whatsapp: { activo: e.WHATSAPP !== 'off', sesion: e.WHATSAPP_SESION_DIR || '' },
   // Notas de voz: se pasan a texto con un modelo que entiende audio, por la misma API del chat.
+  foto: { activo: e.FOTOS !== 'off', modelo: e.FOTO_MODELO || e.AUDIO_MODELO || 'google/gemini-3.1-flash-lite',
+    fallido: e.MENSAJE_FOTO_FALLIDA || 'No alcancé a ver bien tu foto. ¿Me cuentas qué necesitas?' },
   audio: {
     activo: e.AUDIO !== 'off',
     modelo: e.AUDIO_MODELO || 'google/gemini-3.1-flash-lite',

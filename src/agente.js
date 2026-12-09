@@ -4,6 +4,7 @@ import { conversar } from './llm.js';
 import { revisarSalida, humanizar, fijarMarca, partirMensajes, enlaces, limpiarEntrada, cerrarCorte, indiceEnlaces, repararEnlaces } from './guardas.js';
 
 export const NOTA_DE_VOZ = '[nota de voz]';
+export const FOTO = '[foto]';
 
 export function crearAgente({ config, base, almacen, herramientas, llamar = conversar }) {
   const todoElConocimiento = config.busqueda.modo === 'completo'
@@ -33,6 +34,7 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
       '\nIMPORTANTE: esta selección cambia con cada mensaje. Los lugares que nombraste en mensajes anteriores salieron de tu guía y son válidos aunque ahora no los veas aquí. Nunca escribas que te equivocaste, que debes corregirte o que nombraste lugares que no están en tu lista. Responde en el idioma del último mensaje de la persona.',
       memoria ? `\nLO QUE YA SABES DE ESTA PERSONA:\n${memoria}` : '',
       texto.includes(NOTA_DE_VOZ) ? `\nLo que empieza con ${NOTA_DE_VOZ} es un audio transcrito automáticamente: puede traer palabras mal escritas. Entiende la intención, responde con normalidad y no menciones la transcripción.` : '',
+      texto.includes(FOTO) ? `\nLo que empieza con ${FOTO} es una foto que mandó la persona, descrita automáticamente (no la ves tú). Responde a lo que muestra o pregunta como si la hubieras visto, sin mencionar la descripción; si no está claro qué quiere, pregúntale en una frase.` : '',
       `\nFecha de hoy: ${new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Bogota' })}.`,
     ].join('\n');
     return { sistema: [base.nucleo, variable], pueblos, tokensConocimiento: tokens };
@@ -43,7 +45,7 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     const t0 = Date.now();
     const texto = limpiarEntrada(textoCrudo);
     if (!texto) return { mensajes: [], medida: {} };
-    const tipo = texto.includes(NOTA_DE_VOZ) ? 'audio' : 'texto';
+    const tipo = texto.includes(NOTA_DE_VOZ) ? 'audio' : texto.includes(FOTO) ? 'foto' : 'texto';
     // Si una persona del equipo está atendiendo esta conversación, se guarda el mensaje y el asistente calla.
     if (almacen.atiendeEquipo(persona)) { almacen.persona(persona); almacen.guardarMensaje(persona, 'user', texto, tipo); return { mensajes: [], medida: { equipo: true } }; }
     if (almacen.recientes(persona, Date.now() - 60000) >= config.guardas.mensajesPorMinuto) return { mensajes: [], medida: { frenado: true } };

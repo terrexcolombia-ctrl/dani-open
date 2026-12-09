@@ -5,9 +5,9 @@
 //   - Reenvío: guarda lo que envió para reenviarlo si el teléfono de la persona no pudo descifrarlo
 //     (sin esto WhatsApp muestra «Esperando el mensaje»).
 import path from 'node:path';
-import { NOTA_DE_VOZ } from './agente.js';
+import { NOTA_DE_VOZ, FOTO } from './agente.js';
 
-export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = () => {}, transcribir = null, alTranscribir = () => {}, registro = console }) {
+export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = () => {}, transcribir = null, alTranscribir = () => {}, verFoto = null, registro = console }) {
   const baileys = await import('@whiskeysockets/baileys');
   const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, downloadMediaMessage } = baileys;
   const qrcode = (await import('qrcode-terminal')).default;
@@ -59,7 +59,8 @@ export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = ()
         }
         if (type !== 'notify') continue;
         if (c.audioMessage) { atenderAudio(jid, m).catch((e) => registro.error('[audio]', e.message)); continue; }
-        if (!texto.trim()) continue; // imágenes o stickers sin texto: aún no se procesan
+        if (c.imageMessage && verFoto) { atenderFoto(jid, m, texto).catch((e) => registro.error('[foto]', e.message)); continue; }
+        if (!texto.trim()) continue; // stickers, ubicaciones o videos sin texto: no se procesan
         encolar(jid, texto);
       }
     });
@@ -81,6 +82,19 @@ export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = ()
       alTranscribir(jid, { segundos, ms: Date.now() - t0, ok: false });
       registro.error('[audio] no se pudo transcribir:', e.message);
       await mandar(jid, config.audio.fallido).catch(() => {});
+    }
+  }
+
+  async function atenderFoto(jid, m, leyenda) {
+    try {
+      await estado.socket.sendPresenceUpdate('composing', jid).catch(() => {});
+      const imagen = await downloadMediaMessage(m, 'buffer', {}, { logger: silencio, reuploadRequest: estado.socket.updateMediaMessage });
+      const r = await verFoto(imagen, m.message.imageMessage.mimetype || 'image/jpeg');
+      if (!r.texto) throw new Error('sin descripción');
+      encolar(jid, `${FOTO} ${leyenda.trim() ? `La persona escribió: «${leyenda.trim()}». ` : ''}Lo que se ve: ${r.texto}`);
+    } catch (e) {
+      registro.error('[foto] no se pudo ver:', e.message);
+      if (leyenda.trim()) encolar(jid, leyenda); else await mandar(jid, config.foto.fallido).catch(() => {});
     }
   }
 

@@ -6,7 +6,7 @@ import { abrirAlmacen } from './almacen.js';
 import { crearHerramientas } from './herramientas.js';
 import { crearAgente } from './agente.js';
 import { iniciarPanel } from './panel.js';
-import { transcribir } from './audio.js';
+import { transcribir, verFoto } from './audio.js';
 
 const base = cargarConocimiento(config.conocimiento);
 if (!base.nucleo) { console.error(`No hay reglas en ${config.conocimiento}/nucleo. Revisa CONOCIMIENTO_DIR.`); process.exit(1); }
@@ -37,6 +37,7 @@ if (config.whatsapp.activo) {
     alEscribirEquipo: (persona, texto) => { agente.registrarEquipo(persona, texto); console.log(`[equipo] atiende ${persona.replace(/@.*/, '').slice(-4)}`); },
     transcribir: config.audio.activo ? (audio) => transcribir(config.llm, { modelo: config.audio.modelo, audio, pistas: nombresPueblos }) : null,
     alTranscribir: (persona, a) => almacen.registrarAudio(persona, a),
+    verFoto: config.foto.activo ? (imagen, mime) => verFoto(config.llm, { modelo: config.foto.modelo, imagen, mime, pistas: nombresPueblos }) : null,
   });
 }
 iniciarPanel({
