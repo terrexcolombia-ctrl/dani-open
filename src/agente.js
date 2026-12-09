@@ -1,7 +1,9 @@
 // El agente: junta reglas, conocimiento relevante, memoria e historial; llama al modelo; aplica guardas.
 import { buscar, formatear, detectarPueblos } from './conocimiento.js';
 import { conversar } from './llm.js';
-import { revisarSalida, humanizar, partirMensajes, enlaces, limpiarEntrada, cerrarCorte, indiceEnlaces, repararEnlaces } from './guardas.js';
+import { revisarSalida, humanizar, fijarMarca, partirMensajes, enlaces, limpiarEntrada, cerrarCorte, indiceEnlaces, repararEnlaces } from './guardas.js';
+
+export const NOTA_DE_VOZ = '[nota de voz]';
 
 export function crearAgente({ config, base, almacen, herramientas, llamar = conversar }) {
   const todoElConocimiento = config.busqueda.modo === 'completo'
@@ -30,6 +32,7 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
       conocimiento || '(sin datos específicos)',
       '\nIMPORTANTE: esta selección cambia con cada mensaje. Los lugares que nombraste en mensajes anteriores salieron de tu guía y son válidos aunque ahora no los veas aquí. Nunca escribas que te equivocaste, que debes corregirte o que nombraste lugares que no están en tu lista. Responde en el idioma del último mensaje de la persona.',
       memoria ? `\nLO QUE YA SABES DE ESTA PERSONA:\n${memoria}` : '',
+      texto.includes(NOTA_DE_VOZ) ? `\nLo que empieza con ${NOTA_DE_VOZ} es un audio transcrito automáticamente: puede traer palabras mal escritas. Entiende la intención, responde con normalidad y no menciones la transcripción.` : '',
       `\nFecha de hoy: ${new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Bogota' })}.`,
     ].join('\n');
     return { sistema: [base.nucleo, variable], pueblos, tokensConocimiento: tokens };
@@ -40,9 +43,12 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     const t0 = Date.now();
     const texto = limpiarEntrada(textoCrudo);
     if (!texto) return { mensajes: [], medida: {} };
+    const tipo = texto.includes(NOTA_DE_VOZ) ? 'audio' : 'texto';
+    // Si una persona del equipo está atendiendo esta conversación, se guarda el mensaje y el asistente calla.
+    if (almacen.atiendeEquipo(persona)) { almacen.persona(persona); almacen.guardarMensaje(persona, 'user', texto, tipo); return { mensajes: [], medida: { equipo: true } }; }
     if (almacen.recientes(persona, Date.now() - 60000) >= config.guardas.mensajesPorMinuto) return { mensajes: [], medida: { frenado: true } };
     const historial = almacen.historial(persona, config.historial);
-    almacen.guardarMensaje(persona, 'user', texto);
+    almacen.guardarMensaje(persona, 'user', texto, tipo);
     const ctx = contexto(persona, texto, historial);
     const mensajes = [...historial.map((m) => ({ role: m.rol, content: m.texto })), { role: 'user', content: texto }];
     const uso = { entrada: 0, salida: 0, cache: 0, costo: 0, razonamiento: 0 };
@@ -71,12 +77,22 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     if (!rev.ok) { bloqueada = true; console.error(`[guarda] respuesta bloqueada (${rev.motivo})`); salida = config.guardas.respaldo; }
     const rep = repararEnlaces(salida, indice);
     if (rep.reparados || rep.quitados) console.error(`[guarda] enlaces reparados: ${rep.reparados}, quitados: ${rep.quitados}`);
-    const limpio = humanizar(rep.texto);
+    const limpio = fijarMarca(humanizar(rep.texto), config.marca);
     almacen.guardarMensaje(persona, 'assistant', limpio);
     const medida = { ms: Date.now() - t0, tokensIn: uso.entrada, tokensOut: uso.salida, razonamiento: uso.razonamiento, cache: uso.cache, costo: uso.costo, enlaces: enlaces(limpio).length, enlacesReparados: rep.reparados, enlacesQuitados: rep.quitados, bloqueada, cortada: cortadas > 0, tokensConocimiento: ctx.tokensConocimiento, pueblos: ctx.pueblos };
     almacen.medir(persona, medida);
     return { mensajes: partirMensajes(limpio, config.guardas.maxMensaje), medida };
   }
 
-  return { responder, contexto };
+  // Lo que una persona del equipo escribe a mano: queda en el historial (el asistente lo verá
+  // cuando retome) y pone la conversación en modo equipo para que el asistente no se cruce.
+  function registrarEquipo(persona, texto, horas = config.humano?.horas ?? 12) {
+    const limpio = String(texto || '').trim();
+    if (!limpio) return;
+    almacen.persona(persona);
+    almacen.guardarMensaje(persona, 'assistant', limpio, 'equipo');
+    almacen.ponerModo(persona, 'equipo', horas);
+  }
+
+  return { responder, contexto, registrarEquipo };
 }

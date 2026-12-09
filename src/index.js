@@ -6,6 +6,7 @@ import { abrirAlmacen } from './almacen.js';
 import { crearHerramientas } from './herramientas.js';
 import { crearAgente } from './agente.js';
 import { iniciarPanel } from './panel.js';
+import { transcribir } from './audio.js';
 
 const base = cargarConocimiento(config.conocimiento);
 if (!base.nucleo) { console.error(`No hay reglas en ${config.conocimiento}/nucleo. Revisa CONOCIMIENTO_DIR.`); process.exit(1); }
@@ -19,6 +20,9 @@ const herramientas = crearHerramientas({
 const agente = crearAgente({ config, base, almacen, herramientas });
 console.log(`${config.nombre}: ${base.trozos.length} trozos de ${base.pueblos.size} pueblos; reglas de ~${base.tokensNucleo} tokens; modelo ${config.llm.modelo}.`);
 
+// Nombres de los pueblos con mayúscula inicial, como pista para entender las notas de voz.
+const nombresPueblos = [...base.pueblos.values()].map((p) => p.nombre.replace(/(^|\s)\S/g, (l) => l.toUpperCase()));
+
 if (config.whatsapp.activo) {
   const { iniciarWhatsApp } = await import('./whatsapp.js');
   wa = await iniciarWhatsApp({
@@ -28,7 +32,15 @@ if (config.whatsapp.activo) {
       console.log(`[${new Date().toISOString()}] ${medida.ms} ms · ${medida.tokensIn} tokens (${medida.cache} en caché) · pueblos: ${(medida.pueblos || []).join(',') || '—'}`);
       return mensajes;
     },
+    // Alguien del equipo escribió a mano desde el teléfono vinculado: el asistente calla en ese chat.
+    alEscribirEquipo: (persona, texto) => { agente.registrarEquipo(persona, texto); console.log(`[equipo] atiende ${persona.replace(/@.*/, '').slice(-4)}`); },
+    transcribir: config.audio.activo ? (audio) => transcribir(config.llm, { modelo: config.audio.modelo, audio, pistas: nombresPueblos }) : null,
+    alTranscribir: (persona, a) => almacen.registrarAudio(persona, a),
   });
 }
-iniciarPanel({ config, almacen, estadoWhatsApp: () => wa?.estado, base });
+iniciarPanel({
+  config, almacen, base, estadoWhatsApp: () => wa?.estado,
+  enviar: wa ? (persona, texto) => wa.enviar(persona, texto) : null,
+  registrarEquipo: (persona, texto) => agente.registrarEquipo(persona, texto),
+});
 process.on('unhandledRejection', (e) => console.error('[error]', e?.message || e));

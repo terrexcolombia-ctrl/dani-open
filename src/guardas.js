@@ -46,6 +46,32 @@ export function humanizar(texto) {
     .trim();
 }
 
+// Devuelve el nombre de la marca a su forma original si el modelo lo tradujo
+// (p. ej. «¿Cuál es der Plan?» o «¿Cuál es o plano?» → «¿Cuál es el plan?»).
+// Solo acepta un artículo extranjero en lugar del original y la última palabra con la misma raíz,
+// para no tocar preguntas normales como «¿Cuál es tu nombre?».
+const ARTICULOS = new Set(['el', 'la', 'the', 'der', 'die', 'das', 'le', 'il', 'lo', 'o', 'a', 'os', 'de', 'het']);
+export function fijarMarca(texto, marca) {
+  if (!marca) return texto;
+  const n = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const pal = marca.replace(/[¿?¡!]/g, '').trim().split(/\s+/);
+  if (pal.length < 3) return texto;
+  const abre = /^[¿¡]/.test(marca) ? marca[0] : '';
+  const cierra = /[?!]$/.test(marca) ? marca.at(-1) : '';
+  const grupos = pal.map(() => '(\\p{L}+)').join('\\s+');
+  const re = new RegExp(`${abre ? abre + '?' : ''}${grupos}${cierra ? '\\' + cierra : ''}`, 'gu');
+  return texto.replace(re, (todo, ...g) => {
+    const dadas = g.slice(0, pal.length);
+    const bien = dadas.every((w, i) => {
+      const a = n(w), b = n(pal[i]);
+      if (a === b) return true;
+      if (i === pal.length - 1) return a.slice(0, 4) === b.slice(0, 4);
+      return i >= 2 && ARTICULOS.has(a) && ARTICULOS.has(b);
+    });
+    return bien ? marca : todo;
+  });
+}
+
 // Parte una respuesta larga en mensajes de WhatsApp sin cortar frases ni enlaces.
 export function partirMensajes(texto, max = 900) {
   const partes = [];

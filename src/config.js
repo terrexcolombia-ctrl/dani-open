@@ -14,6 +14,7 @@ const num = (s, d) => (s !== undefined && s !== '' && !Number.isNaN(Number(s)) ?
 
 export const config = {
   nombre: e.ASISTENTE_NOMBRE || 'Dani',
+  marca: e.MARCA || '', // nombre de marca que nunca se traduce, p. ej. «¿Cuál es el plan?»
   conocimiento: e.CONOCIMIENTO_DIR || './conocimiento-ejemplo',
   datos: e.DATOS_DIR || './datos',
   llm: {
@@ -44,4 +45,15 @@ export const config = {
   alias: Object.fromEntries(lista(e.ALIAS_HERRAMIENTAS).map((p) => p.split('='))),
   panel: { puerto: num(e.PORT || e.PANEL_PUERTO, 3000), usuario: e.PANEL_USUARIO || 'admin', clave: e.PANEL_CLAVE || '' },
   whatsapp: { activo: e.WHATSAPP !== 'off', sesion: e.WHATSAPP_SESION_DIR || '' },
+  // Notas de voz: se pasan a texto con un modelo que entiende audio, por la misma API del chat.
+  audio: {
+    activo: e.AUDIO !== 'off',
+    modelo: e.AUDIO_MODELO || 'google/gemini-3.1-flash-lite',
+    maxSegundos: num(e.AUDIO_MAX_SEGUNDOS, 180),
+    fallido: e.MENSAJE_AUDIO_FALLIDO || 'No alcancé a escuchar bien tu audio. ¿Me lo escribes, por favor?',
+    largo: e.MENSAJE_AUDIO_LARGO || 'Tu audio es muy largo para mí. ¿Me cuentas en un mensaje corto qué buscas?',
+  },
+  // «Lo atiendo yo»: cuando alguien del equipo escribe desde el teléfono vinculado, el asistente
+  // se calla en esa conversación durante estas horas (0 = hasta que lo devuelvan desde el panel).
+  humano: { horas: num(e.HUMANO_HORAS, 12) },
 };

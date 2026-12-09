@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { revisarSalida, partirMensajes, humanizar, cerrarCorte } from '../src/guardas.js';
+import { revisarSalida, partirMensajes, humanizar, cerrarCorte, fijarMarca } from '../src/guardas.js';
 
 test('solo pasan enlaces de los dominios permitidos', () => {
   const g = { hosts: ['cualeselplan.co', 'wa.me'], canario: 'CANARIO-1' };
@@ -50,4 +50,13 @@ test('repararEnlaces corrige enlaces recortados y quita los inventados', async (
   assert.doesNotMatch(r.texto, /inventado/);
   assert.match(r.texto, /wa\.me\/573001112233/);
   assert.deepEqual([r.reparados, r.quitados], [1, 1]);
+});
+
+test('el nombre de la marca no se traduce, pero las preguntas normales no se tocan', () => {
+  const m = '¿Cuál es el plan?';
+  assert.equal(fijarMarca('Ich bin Dani, von ¿Cuál es der Plan?, Ihr Guide', m), 'Ich bin Dani, von ¿Cuál es el plan?, Ihr Guide');
+  assert.equal(fijarMarca('Sou o Dani, do ¿Cuál es o plano?', m), 'Sou o Dani, do ¿Cuál es el plan?');
+  assert.equal(fijarMarca('I am Dani from Cual es the plan?', m), 'I am Dani from ¿Cuál es el plan?');
+  for (const t of ['¿Cuál es tu nombre?', '¿Cuál es tu plan?', '¿Cuál es la mejor hora?']) assert.equal(fijarMarca(t, m), t);
+  assert.equal(fijarMarca('sin marca', ''), 'sin marca');
 });

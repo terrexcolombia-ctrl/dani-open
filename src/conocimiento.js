@@ -11,13 +11,13 @@ const MAX_TROZO = 1400; // caracteres por trozo antes de partirlo
 
 // Palabras que la gente usa → palabras que suelen estar en los títulos de las secciones.
 const SINONIMOS = {
-  comer: ['restaurante', 'almuerzo', 'cena', 'desayuno', 'comida', 'cafe', 'pizza', 'hambre', 'almorzar', 'cenar', 'desayunar', 'eat', 'food', 'restaurant', 'lunch', 'dinner', 'breakfast', 'manger'],
-  dormir: ['hotel', 'hostal', 'hospedaje', 'alojamiento', 'glamping', 'posada', 'quedarme', 'quedarnos', 'habitacion', 'sleep', 'stay', 'hostel', 'dormir', 'noche'],
-  hacer: ['plan', 'aventura', 'parapente', 'rafting', 'caminata', 'tour', 'actividad', 'visitar', 'conocer', 'ver', 'things', 'activities', 'hike'],
-  artesania: ['artesano', 'taller', 'tienda', 'comprar', 'regalo', 'souvenir', 'tejido', 'fique', 'papel', 'piedra', 'shop', 'craft'],
-  transporte: ['bus', 'llegar', 'taxi', 'tuc', 'carro', 'ir', 'terminal', 'pasaje', 'como llego', 'transport'],
-  evento: ['feria', 'fiesta', 'festival', 'concierto', 'evento', 'fecha'],
-  noche: ['bar', 'rumba', 'cerveza', 'coctel', 'licor', 'trago', 'fiesta'],
+  comer: ['restaurante', 'almuerzo', 'cena', 'desayuno', 'comida', 'cafe', 'pizza', 'hambre', 'almorzar', 'cenar', 'desayunar', 'eat', 'food', 'restaurant', 'lunch', 'dinner', 'breakfast', 'manger', 'mangiare', 'pranzo', 'cena', 'ristorante', 'essen', 'mittagessen', 'abendessen', 'fruhstuck', 'almoco', 'jantar', 'comida', 'restaurante'],
+  dormir: ['hotel', 'hostal', 'hospedaje', 'alojamiento', 'glamping', 'posada', 'quedarme', 'quedarnos', 'habitacion', 'sleep', 'stay', 'hostel', 'dormir', 'noche', 'albergo', 'dormire', 'alloggio', 'ubernachten', 'unterkunft', 'schlafen', 'pousada', 'hospedagem', 'quarto', 'hebergement'],
+  hacer: ['plan', 'aventura', 'parapente', 'rafting', 'caminata', 'tour', 'actividad', 'visitar', 'conocer', 'ver', 'things', 'activities', 'hike', 'escursione', 'attivita', 'wandern', 'ausflug', 'aktivitaten', 'passeio', 'trilha', 'atividade', 'randonnee'],
+  artesania: ['artesano', 'taller', 'tienda', 'comprar', 'regalo', 'souvenir', 'tejido', 'fique', 'papel', 'piedra', 'shop', 'craft', 'artigianato', 'negozio', 'handwerk', 'laden', 'geschenk', 'artesanato', 'loja', 'presente', 'artisanat'],
+  transporte: ['bus', 'llegar', 'taxi', 'tuc', 'carro', 'ir', 'terminal', 'pasaje', 'como llego', 'transport', 'autobus', 'arrivare', 'anreise', 'onibus', 'chegar', 'navette', 'bahn'],
+  evento: ['feria', 'fiesta', 'festival', 'concierto', 'evento', 'fecha', 'festa', 'fest', 'veranstaltung', 'evento', 'fete'],
+  noche: ['bar', 'rumba', 'cerveza', 'coctel', 'licor', 'trago', 'fiesta', 'birra', 'bier', 'kneipe', 'cerveja', 'biere'],
 };
 
 function listarMd(dir) {
