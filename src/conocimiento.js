@@ -15,7 +15,7 @@ const SINONIMOS = {
   dormir: ['hotel', 'hostal', 'hospedaje', 'alojamiento', 'glamping', 'posada', 'quedarme', 'quedarnos', 'habitacion', 'sleep', 'stay', 'hostel', 'dormir', 'noche', 'albergo', 'dormire', 'alloggio', 'ubernachten', 'unterkunft', 'schlafen', 'pousada', 'hospedagem', 'quarto', 'hebergement'],
   hacer: ['plan', 'aventura', 'parapente', 'rafting', 'caminata', 'tour', 'actividad', 'visitar', 'conocer', 'ver', 'things', 'activities', 'hike', 'escursione', 'attivita', 'wandern', 'ausflug', 'aktivitaten', 'passeio', 'trilha', 'atividade', 'randonnee'],
   artesania: ['artesano', 'taller', 'tienda', 'comprar', 'regalo', 'souvenir', 'tejido', 'fique', 'papel', 'piedra', 'shop', 'craft', 'artigianato', 'negozio', 'handwerk', 'laden', 'geschenk', 'artesanato', 'loja', 'presente', 'artisanat'],
-  transporte: ['bus', 'llegar', 'taxi', 'tuc', 'carro', 'ir', 'terminal', 'pasaje', 'como llego', 'transport', 'autobus', 'arrivare', 'anreise', 'onibus', 'chegar', 'navette', 'bahn'],
+  transporte: ['bus', 'llegar', 'taxi', 'tuc', 'carro', 'ir', 'terminal', 'pasaje', 'como llego', 'transport', 'autobus', 'arrivare', 'anreise', 'onibus', 'chegar', 'navette', 'bahn', 'horario', 'salida', 'buseta', 'get to', 'how do i get', 'schedule', 'komme', 'fahren', 'fahrplan', 'come arrivo', 'orario', 'como chego', 'horario do onibus', 'comment aller', 'horaire'],
   evento: ['feria', 'fiesta', 'festival', 'concierto', 'evento', 'fecha', 'festa', 'fest', 'veranstaltung', 'evento', 'fete'],
   noche: ['bar', 'rumba', 'cerveza', 'coctel', 'licor', 'trago', 'fiesta', 'birra', 'bier', 'kneipe', 'cerveja', 'biere'],
 };
