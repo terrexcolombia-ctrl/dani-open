@@ -60,3 +60,7 @@ test('el nombre de la marca no se traduce, pero las preguntas normales no se toc
   for (const t of ['¿Cuál es tu nombre?', '¿Cuál es tu plan?', '¿Cuál es la mejor hora?']) assert.equal(fijarMarca(t, m), t);
   assert.equal(fijarMarca('sin marca', ''), 'sin marca');
 });
+
+test('humanizar quita los corchetes alrededor de un enlace', () => {
+  assert.equal(humanizar('Almuerzo en Elvia [https://cualeselplan.co/ir/elvia/pagina?o=asistente], a pasos del parque.'), 'Almuerzo en Elvia https://cualeselplan.co/ir/elvia/pagina?o=asistente, a pasos del parque.');
+});

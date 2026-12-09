@@ -37,6 +37,7 @@ export function cerrarCorte(texto) {
 export function humanizar(texto) {
   return String(texto)
     .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\[(https?:\/\/[^\]\s]+)\]/g, '$1') // enlaces entre corchetes: [https://…] → https://…
     .replace(/[ \t]*\[[a-z0-9]+(?:-[a-z0-9]+)+\]/g, '') // códigos internos de ficha, como [la-penita-bachue]
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^\s*[-*]\s+/gm, '')
