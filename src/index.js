@@ -44,5 +44,6 @@ iniciarPanel({
   config, almacen, base, estadoWhatsApp: () => wa?.estado,
   enviar: wa ? (persona, texto) => wa.enviar(persona, texto) : null,
   registrarEquipo: (persona, texto) => agente.registrarEquipo(persona, texto),
+  avisarEquipo: wa ? async (texto) => { for (const n of config.equipo) await wa.enviar(n, texto); } : null,
 });
 process.on('unhandledRejection', (e) => console.error('[error]', e?.message || e));

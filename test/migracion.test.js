@@ -100,6 +100,27 @@ test('la búsqueda entiende preguntas en italiano, alemán y portugués', () => 
   assert.match(primero('procuro uma pousada'), /Dormir/);
 });
 
+test('panel: avisos externos con token propio', async () => {
+  const m = montar([{ texto: 'ok' }]);
+  m.config.avisos = { token: 'token-de-prueba-123456' };
+  const avisos = [];
+  const srv = iniciarPanel({ config: m.config, almacen: m.almacen, base: m.base, estadoWhatsApp: () => ({ conectado: true }), avisarEquipo: async (t) => avisos.push(t) });
+  await new Promise((ok) => srv.once('listening', ok));
+  const raiz = `http://127.0.0.1:${srv.address().port}`;
+  const enviar = (token, cuerpo) => fetch(raiz + '/api/avisar', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) });
+  try {
+    assert.equal((await enviar('otro-token-cualquiera-xx', { texto: 'hola' })).status, 401);
+    assert.equal((await enviar('token-de-prueba-123456', { texto: '' })).status, 400);
+    assert.equal(avisos.length, 0);
+    const r = await (await enviar('token-de-prueba-123456', { tipo: 'calificacion', texto: 'Nueva calificación: 5 estrellas' })).json();
+    assert.deepEqual(r, { ok: true, enviado: true });
+    assert.deepEqual(avisos, ['Nueva calificación: 5 estrellas']);
+    assert.equal(m.almacen.avisosDe('externo')[0].tipo, 'calificacion');
+    m.config.avisos = { token: '' };
+    assert.equal((await enviar('', { texto: 'hola' })).status, 401);
+  } finally { srv.close(); }
+});
+
 test('panel: lista, conversación, «lo atiendo yo», responder y protección contra otros sitios', async () => {
   const m = montar([{ texto: 'Hola, soy Dani.' }]);
   await m.agente.responder(P, 'hola');

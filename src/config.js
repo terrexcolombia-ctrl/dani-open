@@ -58,4 +58,7 @@ export const config = {
   // «Lo atiendo yo»: cuando alguien del equipo escribe desde el teléfono vinculado, el asistente
   // se calla en esa conversación durante estas horas (0 = hasta que lo devuelvan desde el panel).
   humano: { horas: num(e.HUMANO_HORAS, 12) },
+  // Avisos externos: otro sistema (una web, un formulario) avisa al equipo con POST /api/avisar
+  // y la cabecera «Authorization: Bearer <AVISOS_TOKEN>». Sin token, la entrada queda cerrada.
+  avisos: { token: e.AVISOS_TOKEN || '' },
 };

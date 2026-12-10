@@ -96,6 +96,18 @@ Cuando una persona del equipo responde, el asistente calla en ese chat durante `
 
 Todo pide usuario y clave (`PANEL_USUARIO`, `PANEL_CLAVE`), y los botones rechazan envíos que vengan de otra página. En el mismo computador, `/qr` abre sin clave; `PANEL_LOCAL_SIN_CLAVE=1` abre todo el panel sin clave solo desde ese computador.
 
+## Avisos desde otros sistemas
+
+Una web o un formulario puede avisarle al equipo por WhatsApp sin la clave del panel:
+
+```
+POST /api/avisar
+Authorization: Bearer <AVISOS_TOKEN>
+{"tipo": "calificacion", "texto": "Nueva calificación: 5 estrellas…"}
+```
+
+El texto queda guardado como aviso y se envía a los números de `EQUIPO_WHATSAPP`. Sin `AVISOS_TOKEN` (mínimo 16 caracteres) la entrada responde 401.
+
 ## Guardas
 
 - Solo se envían enlaces de los dominios de `ENLACES_PERMITIDOS`; cualquier otro bloquea la respuesta y se envía un mensaje de respaldo.
