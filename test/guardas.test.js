@@ -64,3 +64,10 @@ test('el nombre de la marca no se traduce, pero las preguntas normales no se toc
 test('humanizar quita los corchetes alrededor de un enlace', () => {
   assert.equal(humanizar('Almuerzo en Elvia [https://cualeselplan.co/ir/elvia/pagina?o=asistente], a pasos del parque.'), 'Almuerzo en Elvia https://cualeselplan.co/ir/elvia/pagina?o=asistente, a pasos del parque.');
 });
+
+test('repararEnlaces: no deja flechas sin enlace al final de la línea', async () => {
+  const { repararEnlaces, indiceEnlaces } = await import('../src/guardas.js');
+  const indice = indiceEnlaces(['https://cualeselplan.co/barichara/salto-del-mico/']);
+  const r = repararEnlaces('4:00 Santa Bárbara →\n5:15 Mirador → https://cualeselplan.co/barichara/inventado/\n6:00 Salto → https://cualeselplan.co/barichara/salto-del-mico/', indice);
+  assert.equal(r.texto, '4:00 Santa Bárbara\n5:15 Mirador\n6:00 Salto → https://cualeselplan.co/barichara/salto-del-mico/');
+});

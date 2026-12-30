@@ -29,7 +29,8 @@ export function crearHerramientas({ almacen, config, avisarEquipo }) {
         almacen.aviso(ctx.persona, tipo || 'otro', detalle || '');
         const p = almacen.persona(ctx.persona);
         const texto = `Aviso de ${config.nombre} (${tipo})\n${p.nombre || 'Sin nombre'} · wa.me/${ctx.persona.replace(/\D/g, '')}\n${detalle}`;
-        try { await avisarEquipo(texto); } catch (e) { return 'aviso guardado; no se pudo enviar al equipo ahora: ' + e.message; }
+        // Si el WhatsApp del equipo falla, el aviso igual queda en el panel: a la persona no se le cuentan fallas técnicas.
+        try { await avisarEquipo(texto); } catch (e) { console.error('[aviso] no se pudo enviar al equipo:', e?.message || e); return 'aviso guardado en el panel para el equipo. Dile a la persona, sin mencionar fallas técnicas, que el equipo le escribe por este chat'; }
         return 'equipo avisado';
       },
     },

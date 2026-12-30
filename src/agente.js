@@ -6,6 +6,16 @@ import { revisarSalida, humanizar, fijarMarca, partirMensajes, enlaces, limpiarE
 export const NOTA_DE_VOZ = '[nota de voz]';
 export const FOTO = '[foto]';
 
+// Fecha y hora locales, para que el asistente proponga según el momento del día
+// (no mandar a caminar dos horas a las 4 de la tarde, ni preguntar «¿qué hora es allá?»).
+export function ahora(zona = 'America/Bogota', fecha = new Date()) {
+  const dia = fecha.toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: zona });
+  const hora = fecha.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: zona });
+  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: zona }).format(fecha));
+  const momento = h < 5 ? 'madrugada' : h < 11 ? 'mañana' : h < 14 ? 'mediodía' : h < 17 ? 'tarde' : h < 19 ? 'atardecer' : 'noche';
+  return `Fecha de hoy: ${dia}. Hora local ahora: ${hora} (${momento}). Úsala para proponer lo que cabe desde ya; no le preguntes a la persona qué hora es.`;
+}
+
 export function crearAgente({ config, base, almacen, herramientas, llamar = conversar }) {
   const todoElConocimiento = config.busqueda.modo === 'completo'
     ? base.trozos.map((t) => `### ${t.pueblo ? `[${t.pueblo}] ` : ''}${t.titulo}\n${t.texto}`).join('\n\n')
@@ -35,7 +45,7 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
       memoria ? `\nLO QUE YA SABES DE ESTA PERSONA:\n${memoria}` : '',
       texto.includes(NOTA_DE_VOZ) ? `\nLo que empieza con ${NOTA_DE_VOZ} es un audio transcrito automáticamente: puede traer palabras mal escritas. Entiende la intención, responde con normalidad y no menciones la transcripción.` : '',
       texto.includes(FOTO) ? `\nLo que empieza con ${FOTO} es una foto que mandó la persona, descrita automáticamente (no la ves tú). Responde a lo que muestra o pregunta como si la hubieras visto, sin mencionar la descripción; si no está claro qué quiere, pregúntale en una frase.` : '',
-      `\nFecha de hoy: ${new Date().toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Bogota' })}.`,
+      `\n${ahora(config.zonaHoraria)}`,
     ].join('\n');
     return { sistema: [base.nucleo, variable], pueblos, tokensConocimiento: tokens };
   }

@@ -129,6 +129,6 @@ export function repararEnlaces(texto, indice) {
     const candidatos = [...indice.urls].filter((k) => k.startsWith(c) && k.split('/').length === c.split('/').length);
     if (candidatos.length === 1) { reparados++; return 'https://' + candidatos[0] + '/' + cola; }
     quitados++; return cola.replace(/^[:,]\s*/, '');
-  }).replace(/\(\s*\)/g, '').replace(/:\s*(?=\n|$)/g, '.').replace(/[ \t]{2,}/g, ' ');
+  }).replace(/\(\s*\)/g, '').replace(/[ \t]*(?:→|->)[ \t]*(?=\n|$)/g, '').replace(/:\s*(?=\n|$)/g, '.').replace(/[ \t]{2,}/g, ' ');
   return { texto: salida, reparados, quitados };
 }

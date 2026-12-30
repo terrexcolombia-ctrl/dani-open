@@ -14,6 +14,8 @@ const num = (s, d) => (s !== undefined && s !== '' && !Number.isNaN(Number(s)) ?
 
 export const config = {
   nombre: e.ASISTENTE_NOMBRE || 'Dani',
+  // Zona horaria de la fecha y la hora que recibe el asistente en cada mensaje.
+  zonaHoraria: e.ZONA_HORARIA || 'America/Bogota',
   marca: e.MARCA || '', // nombre de marca que nunca se traduce, p. ej. «¿Cuál es el plan?»
   conocimiento: e.CONOCIMIENTO_DIR || './conocimiento-ejemplo',
   datos: e.DATOS_DIR || './datos',

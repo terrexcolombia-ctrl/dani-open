@@ -73,3 +73,12 @@ test('tras una herramienta conserva la propuesta completa y no el cierre flojo',
   assert.equal(r.mensajes.join(' '), plan);
   assert.match(m.vistos[1].mensajes.at(-1).content, /respóndele completo/);
 });
+
+test('ahora: da fecha, hora y momento del día en Colombia', async () => {
+  const { ahora } = await import('../src/agente.js');
+  const t = ahora('America/Bogota', new Date('2026-12-30T20:40:00Z')); // 3:40 p. m. en Bogotá
+  assert.match(t, /miércoles, 30 de diciembre de 2026/);
+  assert.match(t, /3:40/);
+  assert.match(t, /\(tarde\)/);
+  assert.match(ahora('America/Bogota', new Date('2026-12-31T02:00:00Z')), /\(noche\)/);
+});

@@ -17,6 +17,8 @@ const SINONIMOS = {
   artesania: ['artesano', 'taller', 'tienda', 'comprar', 'regalo', 'souvenir', 'tejido', 'fique', 'papel', 'piedra', 'shop', 'craft', 'artigianato', 'negozio', 'handwerk', 'laden', 'geschenk', 'artesanato', 'loja', 'presente', 'artisanat'],
   transporte: ['bus', 'llegar', 'taxi', 'tuc', 'carro', 'ir', 'terminal', 'pasaje', 'como llego', 'transport', 'autobus', 'arrivare', 'anreise', 'onibus', 'chegar', 'navette', 'bahn', 'horario', 'salida', 'buseta', 'get to', 'how do i get', 'schedule', 'komme', 'fahren', 'fahrplan', 'come arrivo', 'orario', 'como chego', 'horario do onibus', 'comment aller', 'horaire'],
   evento: ['feria', 'fiesta', 'festival', 'concierto', 'evento', 'fecha', 'festa', 'fest', 'veranstaltung', 'evento', 'fete'],
+  // «elado» también: mucha gente lo escribe sin h.
+  helado: ['heladeria', 'helados', 'elado', 'gelato', 'ice cream', 'glace', 'speiseeis', 'sorvete', 'paleta'],
   noche: ['bar', 'rumba', 'cerveza', 'coctel', 'licor', 'trago', 'fiesta', 'birra', 'bier', 'kneipe', 'cerveja', 'biere'],
 };
 
