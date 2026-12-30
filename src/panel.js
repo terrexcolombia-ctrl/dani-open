@@ -82,7 +82,7 @@ ${nota ? `<p><b>${esc(nota)}</b></p>` : ''}
 <p>${equipo
     ? `<span class="chip equipo">La atiende el equipo${p?.modo_hasta ? ' hasta ' + fecha(p.modo_hasta) : ''}</span> <form class="linea" method="post" action="/c/modo">${campoId}<input type="hidden" name="modo" value="asistente"><button>Devolverla a ${esc(config.nombre)}</button></form>`
     : `<span class="chip">Responde ${esc(config.nombre)}</span> <form class="linea" method="post" action="/c/modo">${campoId}<input type="hidden" name="modo" value="equipo"><button>Lo atiendo yo</button></form>`}</p>
-${avisos.length ? `<h2>Avisos</h2><table>${avisos.map((a) => `<tr><td>${fecha(a.ts)}</td><td>${esc(a.tipo)}</td><td>${esc(a.detalle)}</td><td><form method="post" action="/aviso/cerrar">${campoId}<input type="hidden" name="n" value="${a.n}"><button>Cerrar</button></form></td></tr>`).join('')}</table>` : ''}
+${avisos.length ? `<h2>Avisos</h2><table>${avisos.map((a) => `<tr><td>${fecha(a.ts)}</td><td>${esc(a.tipo)}</td><td>${esc(a.detalle)}${(a.propuestas || []).length && enviar ? `<div style="margin-top:8px">${a.propuestas.map((t, i) => `<form method="post" action="/c/sugerida" style="margin:6px 0">${campoId}<input type="hidden" name="n" value="${a.n}"><input type="hidden" name="i" value="${i}"><button title="Enviar por WhatsApp y cerrar el aviso">Enviar ${i + 1}</button> ${esc(t)}</form>`).join('')}</div>` : ''}</td><td><form method="post" action="/aviso/cerrar">${campoId}<input type="hidden" name="n" value="${a.n}"><button>Cerrar</button></form></td></tr>`).join('')}</table>` : ''}
 <h2>Mensajes</h2>
 <div style="display:flex;flex-direction:column">${msgs.map((m) => `<div class="burbuja ${m.rol === 'user' ? 'user' : 'assistant'}${m.tipo === 'equipo' ? ' equipo' : ''}">${esc(m.texto)}<div class="hora">${fecha(m.ts)}${m.tipo === 'equipo' ? ' · equipo' : m.tipo === 'audio' ? ' · nota de voz' : ''}</div></div>`).join('') || '<p>Sin mensajes</p>'}</div>
 ${enviar ? `<h2>Responder como equipo</h2><form method="post" action="/c/responder">${campoId}<textarea name="texto" rows="4" required></textarea>
@@ -131,6 +131,14 @@ ${enviar ? `<h2>Responder como equipo</h2><form method="post" action="/c/respond
       const ir = `/c?id=${encodeURIComponent(persona)}`;
       if (url.pathname === '/c/modo') { almacen.ponerModo(persona, f.modo, f.modo === 'equipo' ? config.humano?.horas ?? 12 : 0); return volver(res, ir); }
       if (url.pathname === '/aviso/cerrar') { almacen.cerrarAviso(Number(f.n)); return volver(res, ir); }
+      if (url.pathname === '/c/sugerida') {
+        // Respuesta sugerida de un aviso: se envía, queda en el historial y el aviso se cierra; el asistente sigue atendiendo.
+        const a = almacen.avisoConPropuestas(Number(f.n));
+        const texto = a && a.persona === persona ? a.propuestas[Number(f.i)] : null;
+        if (!texto || !enviar) return volver(res, ir);
+        try { await enviar(persona, texto); almacen.guardarMensaje(persona, 'assistant', texto, 'equipo'); almacen.cerrarAviso(a.n); return volver(res, ir); }
+        catch (e) { return html(res, conversacion(persona, 'No se pudo enviar: ' + e.message)); }
+      }
       if (url.pathname === '/c/responder') {
         const texto = String(f.texto || '').trim();
         if (!texto || !enviar) return volver(res, ir);

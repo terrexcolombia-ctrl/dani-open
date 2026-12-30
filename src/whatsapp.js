@@ -24,6 +24,29 @@ export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = ()
   }
   async function mandar(jid, texto) { recordar(await estado.socket.sendMessage(jid, { text: texto })); }
 
+  // Números del equipo: WhatsApp ya no siempre acepta «número@s.whatsapp.net» (responde bad-request
+  // cuando el contacto usa LID). Se pregunta a WhatsApp por el jid y el LID del número y se prueba
+  // en orden; el que funciona queda guardado. También sirve para reconocer al equipo cuando escribe.
+  const resueltos = new Map(); // número → { jids: [...], bueno }
+  const jidsEquipo = new Set();
+  const soloNumero = (j) => String(j || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+  async function resolver(numero) {
+    const n = soloNumero(numero);
+    if (resueltos.has(n)) return resueltos.get(n);
+    const jids = [];
+    try {
+      const [r] = (await estado.socket.onWhatsApp(n)) || [];
+      if (r?.exists === false) registro.error(`[enviar] el número …${n.slice(-4)} no tiene WhatsApp`);
+      if (r?.jid) jids.push(r.jid);
+      if (r?.lid) jids.push(String(r.lid).includes('@') ? String(r.lid) : `${r.lid}@lid`);
+    } catch (e) { registro.error('[enviar] no se pudo consultar el número:', e.message); }
+    jids.push(`${n}@s.whatsapp.net`);
+    const d = { jids: [...new Set(jids)], bueno: null };
+    if (jids.length > 1) resueltos.set(n, d); // solo se guarda si WhatsApp respondió
+    for (const j of d.jids) jidsEquipo.add(j.replace(/:\d+@/, '@'));
+    return d;
+  }
+
   async function conectar() {
     const { state, saveCreds } = await useMultiFileAuthState(dirSesion);
     const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
@@ -35,7 +58,11 @@ export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = ()
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('connection.update', (u) => {
       if (u.qr) { estado.qr = u.qr; registro.log('Escanea este código con WhatsApp > Dispositivos vinculados:'); qrcode.generate(u.qr, { small: true }); }
-      if (u.connection === 'open') { estado.conectado = true; estado.qr = null; registro.log('WhatsApp conectado.'); }
+      if (u.connection === 'open') {
+        estado.conectado = true; estado.qr = null; registro.log('WhatsApp conectado.');
+        // Se averigua de una vez el LID del equipo, para reconocer sus respuestas a los avisos.
+        for (const n of config.equipo || []) resolver(n).catch(() => {});
+      }
       if (u.connection === 'close') {
         estado.conectado = false;
         const codigo = u.lastDisconnect?.error?.output?.statusCode;
@@ -129,10 +156,24 @@ export async function iniciarWhatsApp({ config, alRecibir, alEscribirEquipo = ()
   await conectar();
   return {
     estado,
+    // A una conversación (jid) se responde directo; a un número se le busca el jid que WhatsApp acepta.
     async enviar(numero, texto) {
-      const jid = numero.includes('@') ? numero : numero.replace(/\D/g, '') + '@s.whatsapp.net';
       if (!estado.conectado) throw new Error('WhatsApp sin conexión');
-      await mandar(jid, texto);
+      if (numero.includes('@')) return mandar(numero, texto);
+      const d = await resolver(numero);
+      let error;
+      for (const jid of d.bueno ? [d.bueno, ...d.jids.filter((j) => j !== d.bueno)] : d.jids) {
+        try { await mandar(jid, texto); d.bueno = jid; return; }
+        catch (e) { error = e; registro.error(`[enviar] …${soloNumero(numero).slice(-4)} por ${jid.split('@')[1]}: ${e.message}`); }
+      }
+      throw error || new Error('no se pudo enviar');
     },
+    // ¿Este chat es de alguien del equipo? (por número o por su LID ya resuelto)
+    esEquipo(jid) {
+      const limpio = String(jid || '').replace(/:\d+@/, '@');
+      if (jidsEquipo.has(limpio)) return true;
+      return limpio.endsWith('@s.whatsapp.net') && (config.equipo || []).some((n) => soloNumero(n) === soloNumero(limpio));
+    },
+    resolverEquipo: () => Promise.all((config.equipo || []).map((n) => resolver(n).catch(() => null))),
   };
 }

@@ -158,6 +158,16 @@ test('panel: lista, conversación, «lo atiendo yo», responder y protección co
 
     const api = await (await fetch(raiz + '/api/mensajes?id=' + encodeURIComponent(P), { headers: auth })).json();
     assert.equal(api.mensajes.at(-1).tipo, 'equipo');
+
+    // Respuesta sugerida: un clic la envía, queda en el historial, cierra el aviso y el asistente sigue.
+    const n2 = m.almacen.aviso(P, 'consulta', 'qué hay el 31', ['Opción uno', 'Opción dos']);
+    assert.match(await (await fetch(raiz + '/c?id=' + encodeURIComponent(P), { headers: auth })).text(), /Enviar 2/);
+    assert.equal((await post('/c/sugerida', { id: P, n: n2, i: 1 })).status, 303);
+    assert.deepEqual(enviados.at(-1), [P, 'Opción dos']);
+    assert.equal(m.almacen.avisoConPropuestas(n2).cerrado, 1);
+    assert.equal(m.almacen.atiendeEquipo(P), false);
+    await post('/c/sugerida', { id: 'otra@lid', n: n2, i: 0 });
+    assert.deepEqual(enviados.at(-1), [P, 'Opción dos']); // no se manda a quien no es del aviso
   } finally { srv.close(); }
 });
 

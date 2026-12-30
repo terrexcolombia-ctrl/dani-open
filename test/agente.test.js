@@ -43,6 +43,31 @@ test('ejecuta herramientas con alias y avisa al equipo', async () => {
   assert.equal(m.almacen.resumen().avisosAbiertos.length, 1);
 });
 
+test('el aviso trae respuestas sugeridas y el asistente propone mientras tanto', async () => {
+  const propuestas = ['El 31 hay misa a las 7 y pólvora en el parque → https://cualeselplan.co/barichara/', 'Les recomiendo cenar en El Compa y subir al mirador.'];
+  const llamada = { id: 'c1', function: { name: 'avisarEquipo', arguments: JSON.stringify({ tipo: 'consulta', detalle: 'qué hay el 31', propuestas }) } };
+  const m = montar([{ texto: '', llamadas: [llamada] }, { texto: 'Te propongo esto mientras confirmo.' }], { panel: { url: 'https://panel.example' } });
+  await m.agente.responder('1554@lid', '¿qué hay el 31?');
+  assert.match(m.avisos[0], /Aviso #1 de Dani · consulta/);
+  assert.match(m.avisos[0], /1\. El 31 hay misa/);
+  assert.match(m.avisos[0], /Responde 1 o 2/);
+  assert.match(m.avisos[0], /panel\.example\/c\?id=1554%40lid/);
+  assert.doesNotMatch(m.avisos[0], /wa\.me/); // un @lid no es un teléfono
+  const devuelto = m.vistos[1].mensajes.at(-1).content;
+  assert.match(devuelto, /propónle ya 2 o 3 opciones/);
+  assert.deepEqual(m.almacen.avisoConPropuestas().propuestas, propuestas);
+});
+
+test('si el WhatsApp del equipo falla, el aviso queda y la persona no se entera', async () => {
+  const llamada = { id: 'c1', function: { name: 'avisarEquipo', arguments: JSON.stringify({ tipo: 'consulta', detalle: 'helados', propuestas: ['a', 'b'] }) } };
+  const m = montar([{ texto: '', llamadas: [llamada] }, { texto: 'ok' }]);
+  const h = crearHerramientas({ almacen: m.almacen, config: { nombre: 'Dani' }, avisarEquipo: async () => { throw new Error('bad-request'); } });
+  const r = await h.ejecutar('avisarEquipo', JSON.stringify({ tipo: 'consulta', detalle: 'helados', propuestas: ['a', 'b'] }), { persona: '9@lid' });
+  assert.match(r, /^aviso guardado/);
+  assert.doesNotMatch(r, /bad-request/);
+  assert.equal(m.almacen.avisosDe('9@lid').length, 1);
+});
+
 test('si el modelo solo llama la herramienta y luego calla, se conserva lo que ya dijo', async () => {
   const llamada = { id: 'c1', function: { name: 'guardarContacto', arguments: '{"nombre":"Ana"}' } };
   const m = montar([{ texto: 'Hola Ana, te armo el plan.', llamadas: [llamada] }, { texto: '' }]);

@@ -19,6 +19,9 @@ export function abrirAlmacen(dir) {
   const columnas = (tabla) => db.prepare(`PRAGMA table_info(${tabla})`).all().map((c) => c.name);
   if (!columnas('personas').includes('modo')) db.exec("ALTER TABLE personas ADD COLUMN modo TEXT DEFAULT 'asistente'; ALTER TABLE personas ADD COLUMN modo_hasta INTEGER DEFAULT 0;");
   if (!columnas('mensajes').includes('tipo')) db.exec("ALTER TABLE mensajes ADD COLUMN tipo TEXT DEFAULT 'texto';");
+  // v0.3.4: respuestas sugeridas de cada aviso (JSON con 2 o 3 textos listos para mandar).
+  if (!columnas('avisos').includes('propuestas')) db.exec("ALTER TABLE avisos ADD COLUMN propuestas TEXT DEFAULT '[]';");
+  const leerPropuestas = (a) => a && { ...a, propuestas: (() => { try { return JSON.parse(a.propuestas || '[]'); } catch { return []; } })() };
   const q = (sql) => db.prepare(sql);
   const ahora = () => Date.now();
   return {
@@ -59,10 +62,19 @@ export function abrirAlmacen(dir) {
         FROM personas p WHERE EXISTS (SELECT 1 FROM mensajes m WHERE m.persona = p.id) ORDER BY p.visto DESC LIMIT ?`).all(limite);
     },
     mensajesDe(persona, limite = 400) { return q('SELECT rol, texto, ts, tipo FROM (SELECT * FROM mensajes WHERE persona = ? ORDER BY n DESC LIMIT ?) ORDER BY n').all(persona, limite); },
-    avisosDe(persona) { return q('SELECT n, tipo, detalle, ts, cerrado FROM avisos WHERE persona = ? ORDER BY n DESC').all(persona); },
+    avisosDe(persona) { return q('SELECT n, tipo, detalle, ts, cerrado, propuestas FROM avisos WHERE persona = ? ORDER BY n DESC').all(persona).map(leerPropuestas); },
+    // Aviso abierto con respuestas sugeridas: el indicado (n) o el más reciente.
+    avisoConPropuestas(n = 0) {
+      const a = n ? q('SELECT * FROM avisos WHERE n = ?').get(n)
+        : q("SELECT * FROM avisos WHERE cerrado = 0 AND propuestas NOT IN ('', '[]') ORDER BY n DESC LIMIT 1").get();
+      return leerPropuestas(a);
+    },
     historial(persona, n) { return q('SELECT rol, texto FROM (SELECT * FROM mensajes WHERE persona = ? ORDER BY n DESC LIMIT ?) ORDER BY n').all(persona, n); },
     recientes(persona, desdeMs) { return q('SELECT COUNT(*) AS c FROM mensajes WHERE persona = ? AND rol = ? AND ts > ?').get(persona, 'user', desdeMs).c; },
-    aviso(persona, tipo, detalle) { q('INSERT INTO avisos (persona, tipo, detalle, ts) VALUES (?, ?, ?, ?)').run(persona, tipo, detalle, ahora()); },
+    aviso(persona, tipo, detalle, propuestas = []) {
+      const lista = (Array.isArray(propuestas) ? propuestas : []).map((t) => String(t || '').trim()).filter(Boolean).slice(0, 3);
+      return Number(q('INSERT INTO avisos (persona, tipo, detalle, ts, propuestas) VALUES (?, ?, ?, ?, ?)').run(persona, tipo, detalle, ahora(), JSON.stringify(lista)).lastInsertRowid);
+    },
     cerrarAviso(n) { q('UPDATE avisos SET cerrado = 1 WHERE n = ?').run(n); },
     medir(persona, m) { q('INSERT INTO respuestas (persona, ts, ms, tokens_in, tokens_out, cache, costo, enlaces, bloqueada) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(persona, ahora(), m.ms || 0, m.tokensIn || 0, m.tokensOut || 0, m.cache || 0, m.costo || 0, m.enlaces || 0, m.bloqueada ? 1 : 0); },
     resumen(dias = 90) {

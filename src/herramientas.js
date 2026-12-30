@@ -16,22 +16,29 @@ export function crearHerramientas({ almacen, config, avisarEquipo }) {
       },
     },
     avisarEquipo: {
-      descripcion: 'Avisa al equipo humano para que le escriba a la persona por este mismo chat. Úsala para reservas, afiliaciones de negocios y datos que no tienes.',
+      descripcion: 'Avisa al equipo humano para que le escriba a la persona por este mismo chat. Úsala para reservas, afiliaciones de negocios y datos que no tienes. Siempre manda 2 o 3 respuestas sugeridas que el equipo pueda enviar tal cual.',
       parametros: {
         type: 'object',
         properties: {
           tipo: { type: 'string', enum: ['reserva', 'consulta', 'afiliacion', 'venta', 'otro'] },
           detalle: { type: 'string', description: 'Todo lo que ya sabes: qué busca, fechas, cuántas personas, nombre del negocio.' },
+          propuestas: {
+            type: 'array', minItems: 2, maxItems: 3, items: { type: 'string' },
+            description: '2 o 3 respuestas finales, completas, que el equipo le manda a la persona tal cual cuando ya sabe la respuesta; el equipo elige la que resulte cierta. Escríbelas como le hablarías tú, en su idioma. Cada una es un camino distinto y concreto (por ejemplo: sí hay cupo y cómo reservar; no hay y esta alternativa de tu guía con su enlace; un plan para esa hora). Sin corchetes ni espacios por llenar, sin «el equipo te escribe», sin «lo averiguamos».',
+          },
         },
-        required: ['tipo', 'detalle'],
+        required: ['tipo', 'detalle', 'propuestas'],
       },
-      async ejecutar({ tipo, detalle }, ctx) {
-        almacen.aviso(ctx.persona, tipo || 'otro', detalle || '');
+      async ejecutar({ tipo, detalle, propuestas }, ctx) {
+        const limpias = (Array.isArray(propuestas) ? propuestas : []).map((t) => (ctx.limpiar ? ctx.limpiar(String(t || '')) : String(t || '')).trim()).filter(Boolean);
+        const n = almacen.aviso(ctx.persona, tipo || 'otro', detalle || '', limpias);
         const p = almacen.persona(ctx.persona);
-        const texto = `Aviso de ${config.nombre} (${tipo})\n${p.nombre || 'Sin nombre'} · wa.me/${ctx.persona.replace(/\D/g, '')}\n${detalle}`;
-        // Si el WhatsApp del equipo falla, el aviso igual queda en el panel: a la persona no se le cuentan fallas técnicas.
-        try { await avisarEquipo(texto); } catch (e) { console.error('[aviso] no se pudo enviar al equipo:', e?.message || e); return 'aviso guardado en el panel para el equipo. Dile a la persona, sin mencionar fallas técnicas, que el equipo le escribe por este chat'; }
-        return 'equipo avisado';
+        const lista = almacen.avisoConPropuestas(n)?.propuestas || [];
+        const texto = textoAviso({ config, n, tipo, persona: ctx.persona, nombre: p.nombre, detalle, propuestas: lista });
+        const mientras = 'Mientras el equipo confirma, no dejes a la persona esperando con las manos vacías: propónle ya 2 o 3 opciones concretas de tu guía, con su enlace, y dile en una frase que el equipo le confirma por este chat. No menciones avisos, sistemas ni fallas técnicas.';
+        try { await avisarEquipo(texto); }
+        catch (e) { console.error('[aviso] no se pudo enviar al equipo:', e?.message || e); return `aviso guardado para el equipo. ${mientras}`; }
+        return `equipo avisado. ${mientras}`;
       },
     },
   };
@@ -49,4 +56,23 @@ export function crearHerramientas({ almacen, config, avisarEquipo }) {
       try { return await h.ejecutar(args || {}, ctx); } catch (e) { return 'error: ' + e.message; }
     },
   };
+}
+
+// Texto del aviso que recibe el equipo por WhatsApp: quién, qué pide y respuestas listas para mandar.
+// El equipo contesta «1», «2» o «3» y el asistente le envía esa respuesta a la persona.
+export function textoAviso({ config, n, tipo, persona, nombre, detalle, propuestas = [] }) {
+  const numero = String(persona || '').endsWith('@s.whatsapp.net') ? persona.replace(/\D/g, '') : '';
+  const chat = config.panel?.url ? `${config.panel.url.replace(/\/$/, '')}/c?id=${encodeURIComponent(persona)}` : '';
+  const lineas = [
+    `🔔 Aviso #${n} de ${config.nombre} · ${tipo || 'otro'}`,
+    `${nombre || 'Sin nombre'}${numero ? ` · wa.me/${numero}` : ''}`,
+    String(detalle || '').trim(),
+  ];
+  if (propuestas.length) {
+    lineas.push('', 'Respuestas sugeridas:');
+    propuestas.forEach((t, i) => lineas.push(`${i + 1}. ${t}`));
+    lineas.push('', `Responde ${propuestas.map((_, i) => i + 1).join(', ').replace(/, (\d)$/, ' o $1')} y ${config.nombre} se la envía (o «#${n} 2» para este aviso si llegaron otros después).`);
+  }
+  if (chat) lineas.push(`Chat completo: ${chat}`);
+  return lineas.filter((l, i) => l || i > 2).join('\n');
 }

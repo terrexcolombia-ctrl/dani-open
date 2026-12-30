@@ -22,6 +22,11 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     : null;
 
   const indice = indiceEnlaces([base.nucleo, ...base.trozos.map((t) => t.texto)]);
+  // Las respuestas sugeridas de un aviso salen al cliente desde el teléfono del equipo: pasan por las mismas guardas.
+  const limpiarPropuesta = (t) => {
+    if (!revisarSalida(t, config.guardas).ok) return '';
+    return fijarMarca(humanizar(repararEnlaces(t, indice).texto), config.marca);
+  };
 
   function contexto(persona, texto, historial) {
     const p = almacen.persona(persona);
@@ -80,7 +85,7 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
       for (const c of r.llamadas) {
         let args = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch { /* argumentos mal formados: se llama sin ellos */ }
-        const res = await herramientas.ejecutar(c.function.name, args, { persona });
+        const res = await herramientas.ejecutar(c.function.name, args, { persona, limpiar: limpiarPropuesta });
         mensajes.push({ role: 'tool', tool_call_id: c.id, content: `${res}. Esto es interno: no le digas a la persona que guardaste o anotaste algo. Ahora respóndele completo a su último mensaje, en su idioma, con una propuesta concreta según tus reglas.` });
       }
     }

@@ -18,6 +18,24 @@ const herramientas = crearHerramientas({
   avisarEquipo: async (texto) => { for (const n of config.equipo) await wa.enviar(n, texto); },
 });
 const agente = crearAgente({ config, base, almacen, herramientas });
+
+// El equipo contesta un aviso con «1», «2» o «3» (o «#31 2» para un aviso en particular):
+// el asistente le manda esa respuesta sugerida a la persona, la guarda en su historial y cierra el aviso.
+// La conversación sigue con el asistente, que verá lo que se envió.
+async function respuestaDelEquipo(persona, texto) {
+  const m = String(texto || '').trim().match(/^#?(?:(\d+)\s+)?([1-3])[.!]?$/);
+  if (!m || !wa?.esEquipo(persona)) return null;
+  const a = almacen.avisoConPropuestas(Number(m[1]) || 0);
+  const respuesta = a && !a.cerrado ? a.propuestas[Number(m[2]) - 1] : null;
+  if (!respuesta) return [m[1] ? `No encuentro el aviso #${m[1]} abierto con esa respuesta.` : 'No hay avisos abiertos con respuestas sugeridas.'];
+  const quien = almacen.ficha(a.persona)?.nombre || 'la persona';
+  try { await wa.enviar(a.persona, respuesta); }
+  catch (e) { return [`No se pudo enviar a ${quien}: ${e.message}. Respóndale desde el panel.`]; }
+  almacen.guardarMensaje(a.persona, 'assistant', respuesta, 'equipo');
+  almacen.cerrarAviso(a.n);
+  console.log(`[equipo] respuesta ${m[2]} del aviso #${a.n} enviada`);
+  return [`✅ Le envié la respuesta ${m[2]} a ${quien} (aviso #${a.n}, cerrado).`];
+}
 console.log(`${config.nombre}: ${base.trozos.length} trozos de ${base.pueblos.size} pueblos; reglas de ~${base.tokensNucleo} tokens; modelo ${config.llm.modelo}.`);
 
 // Nombres de los pueblos con mayúscula inicial, como pista para entender las notas de voz.
@@ -28,6 +46,8 @@ if (config.whatsapp.activo) {
   wa = await iniciarWhatsApp({
     config,
     alRecibir: async (persona, texto) => {
+      const delEquipo = await respuestaDelEquipo(persona, texto);
+      if (delEquipo) return delEquipo;
       const { mensajes, medida } = await agente.responder(persona, texto);
       if (medida.equipo || medida.frenado) { console.log(`[${new Date().toISOString()}] ${medida.equipo ? 'lo atiende el equipo: no responde' : 'frenado por exceso de mensajes'}`); return mensajes; }
       console.log(`[${new Date().toISOString()}] ${medida.ms} ms · ${medida.tokensIn} tokens (${medida.cache} en caché) · pueblos: ${(medida.pueblos || []).join(',') || '—'}`);
