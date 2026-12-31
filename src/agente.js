@@ -2,6 +2,7 @@
 import { buscar, formatear, detectarPueblos } from './conocimiento.js';
 import { conversar } from './llm.js';
 import { revisarSalida, humanizar, fijarMarca, partirMensajes, enlaces, limpiarEntrada, cerrarCorte, indiceEnlaces, repararEnlaces } from './guardas.js';
+import { detectarIdioma, nombreIdioma } from './texto.js';
 
 export const NOTA_DE_VOZ = '[nota de voz]';
 export const FOTO = '[foto]';
@@ -42,17 +43,24 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
       const r = buscar(base, texto + ' ' + previos, { pueblos, presupuesto: config.busqueda.presupuesto, pueblosPorDefecto: config.busqueda.pueblosPorDefecto });
       conocimiento = formatear(r, base); tokens = r.tokens;
     }
+    // Idioma decidido por el motor: el del mensaje si es claro; si no («ok», «5», un emoji), el que ya traía.
+    // Las fotos llegan descritas en español: ahí solo cuenta lo que escribió la persona.
+    const propio = texto.includes(FOTO) ? (texto.match(/La persona escribió: «([^»]*)»/)?.[1] || '') : texto.replace(NOTA_DE_VOZ, '');
+    const detectado = detectarIdioma(propio);
+    if (detectado && detectado !== p.idioma) almacen.actualizarPersona(persona, { idioma: detectado });
+    const idioma = nombreIdioma(detectado || p.idioma);
     const memoria = [p.nombre ? `Nombre: ${p.nombre}` : '', p.notas ? `Notas: ${p.notas}` : ''].filter(Boolean).join('\n');
     const variable = [
       'CONOCIMIENTO PARA ESTA PREGUNTA (es una selección: si algo no aparece aquí, no lo inventes; di que lo confirmas con el equipo):',
       conocimiento || '(sin datos específicos)',
-      '\nIMPORTANTE: esta selección cambia con cada mensaje. Los lugares que nombraste en mensajes anteriores salieron de tu guía y son válidos aunque ahora no los veas aquí. Nunca escribas que te equivocaste, que debes corregirte o que nombraste lugares que no están en tu lista. Responde en el idioma del último mensaje de la persona.',
+      '\nIMPORTANTE: esta selección cambia con cada mensaje. Los lugares que nombraste en mensajes anteriores salieron de tu guía y son válidos aunque ahora no los veas aquí. Nunca escribas que te equivocaste, que debes corregirte o que nombraste lugares que no están en tu lista.',
+      idioma ? `\nIDIOMA: la persona escribe en ${idioma}. Escribe todo tu mensaje en ${idioma}, aunque haya saludado con una palabra de otro idioma (un «Hello» o un «Bonjour» no cambian el idioma). No comentes el idioma ni anuncies que cambias de idioma.` : '\nResponde en el idioma del último mensaje de la persona.',
       memoria ? `\nLO QUE YA SABES DE ESTA PERSONA:\n${memoria}` : '',
       texto.includes(NOTA_DE_VOZ) ? `\nLo que empieza con ${NOTA_DE_VOZ} es un audio transcrito automáticamente: puede traer palabras mal escritas. Entiende la intención, responde con normalidad y no menciones la transcripción.` : '',
       texto.includes(FOTO) ? `\nLo que empieza con ${FOTO} es una foto que mandó la persona, descrita automáticamente (no la ves tú). Responde a lo que muestra o pregunta como si la hubieras visto, sin mencionar la descripción; si no está claro qué quiere, pregúntale en una frase.` : '',
       `\n${ahora(config.zonaHoraria)}`,
     ].join('\n');
-    return { sistema: [base.nucleo, variable], pueblos, tokensConocimiento: tokens };
+    return { sistema: [base.nucleo, variable], pueblos, tokensConocimiento: tokens, idioma };
   }
 
   // Responde a un mensaje. Devuelve { mensajes: [...], medida }.
@@ -67,7 +75,9 @@ export function crearAgente({ config, base, almacen, herramientas, llamar = conv
     const historial = almacen.historial(persona, config.historial);
     almacen.guardarMensaje(persona, 'user', texto, tipo);
     const ctx = contexto(persona, texto, historial);
-    const mensajes = [...historial.map((m) => ({ role: m.rol, content: m.texto })), { role: 'user', content: texto }];
+    // El idioma va también pegado al último mensaje (solo para el modelo, no se guarda): pesa más que el saludo.
+    const paraModelo = ctx.idioma ? `${texto}\n\n(Nota del sistema: responde todo en ${ctx.idioma}.)` : texto;
+    const mensajes = [...historial.map((m) => ({ role: m.rol, content: m.texto })), { role: 'user', content: paraModelo }];
     const uso = { entrada: 0, salida: 0, cache: 0, costo: 0, razonamiento: 0 };
     let salida = '';
     let cortadas = 0;

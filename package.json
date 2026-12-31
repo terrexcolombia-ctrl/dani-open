@@ -1,6 +1,6 @@
 {
   "name": "dani-open",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Motor abierto para un asistente de WhatsApp que guía a viajeros hacia los negocios y lugares de un pueblo. Conocimiento en Markdown, búsqueda local y cualquier modelo compatible con OpenAI.",
   "type": "module",
   "license": "MIT",

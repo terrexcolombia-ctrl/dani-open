@@ -68,6 +68,16 @@ test('si el WhatsApp del equipo falla, el aviso queda y la persona no se entera'
   assert.equal(m.almacen.avisosDe('9@lid').length, 1);
 });
 
+test('el idioma lo decide el motor: un «Hello» no cambia el español', async () => {
+  const m = montar([{ texto: 'Hola' }, { texto: 'Hi' }, { texto: 'ok' }]);
+  await m.agente.responder('57310@s.whatsapp.net', 'Hello Dani, ¿qué planes hay para los niños?');
+  assert.match(m.vistos[0].sistema[1], /IDIOMA: la persona escribe en español/);
+  await m.agente.responder('57310@s.whatsapp.net', 'Where can we eat tonight with the kids?');
+  assert.match(m.vistos[1].sistema[1], /escribe en inglés/);
+  await m.agente.responder('57310@s.whatsapp.net', 'ok');
+  assert.match(m.vistos[2].sistema[1], /escribe en inglés/); // sin señal clara, se mantiene
+});
+
 test('si el modelo solo llama la herramienta y luego calla, se conserva lo que ya dijo', async () => {
   const llamada = { id: 'c1', function: { name: 'guardarContacto', arguments: '{"nombre":"Ana"}' } };
   const m = montar([{ texto: 'Hola Ana, te armo el plan.', llamadas: [llamada] }, { texto: '' }]);
